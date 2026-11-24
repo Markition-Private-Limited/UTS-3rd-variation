@@ -11,6 +11,7 @@ export interface Vehicle {
   luggage: number;
   image: string;
   image2: string;
+  cardImage?: string;  // portrait-cropped variant for booking flow cards
   description: string;
   features: string[];
   airportRateKm: number | null;

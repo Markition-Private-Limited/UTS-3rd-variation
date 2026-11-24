@@ -304,7 +304,7 @@ export const VehicleSelector: React.FC<VehicleSelectorProps> = ({
               <div className="relative aspect-[9/10] bg-zinc-100 overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={vehicle.image.replace('-1.webp', '-1-card.webp')}
+                  src={vehicle.cardImage ?? vehicle.image}
                   alt={vehicle.name}
                   className="w-full h-full object-cover select-none pointer-events-none transition-transform duration-700 ease-in-out group-hover:scale-105 [backface-visibility:hidden] [transform:translateZ(0)]"
                   loading="lazy"

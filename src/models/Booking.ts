@@ -64,9 +64,17 @@ const BookingSchema = new Schema(
     status: {
       type: String,
       required: true,
-      enum: ['Pending', 'Confirmed', 'Cancelled'],
+      enum: ['Pending', 'Confirmed', 'Completed', 'Cancelled'],
       default: 'Pending',
     },
+
+    // Payment fields — set server-side only, never accepted from client
+    payment_status: {
+      type: String,
+      enum: ['Pending', 'Paid', 'Failed'],
+      default: 'Pending',
+    },
+    transaction_reference: { type: String, default: '' },
   },
   { timestamps: true },
 )

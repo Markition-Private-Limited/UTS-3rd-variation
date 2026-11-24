@@ -208,7 +208,8 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
     setErrors({});
     setStep('processing');
     try {
-      const res = await fetch('/api/bookings', {
+      // Step 1: Create the booking (Pending)
+      const createRes = await fetch('/api/bookings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -232,13 +233,29 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
           notes: state.specialInstructions || undefined,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setApiError(data.error ?? 'Booking could not be created. Please try again.');
+      const createData = await createRes.json();
+      if (!createRes.ok) {
+        setApiError(createData.error ?? 'Booking could not be created. Please try again.');
         setStep('error');
         return;
       }
-      setBookingResult(data);
+
+      // Step 2: Process payment — server verifies and transitions to Confirmed/Paid
+      const payRes = await fetch(`/api/bookings/${createData.ref}/pay`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cardLast4: payment.cardNumber.replace(/\s/g, '').slice(-4),
+        }),
+      });
+      const payData = await payRes.json();
+      if (!payRes.ok) {
+        setApiError(payData.error ?? 'Payment could not be processed. Please try again.');
+        setStep('error');
+        return;
+      }
+
+      setBookingResult(payData);
       setStep('success');
     } catch {
       setApiError('A network error occurred. Please check your connection and try again.');
