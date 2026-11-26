@@ -1,7 +1,8 @@
 'use client';
 
 import LocationInput from '@/components/ui/LocationInput';
-import React, { useState } from 'react';
+import PlacesInput from '@/components/ui/PlacesInput';
+import React, { useEffect, useState } from 'react';
 import {
   MapPin, Plane, User, Briefcase,
 } from 'lucide-react';
@@ -30,17 +31,59 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
   onContinue,
 }) => {
   const [editingPickup, setEditingPickup] = useState(false);
-  const [editingDestination, setEditingDestination] = useState(false);
+  const [editingDropoff, setEditingDropoff] = useState(false);
+
+  // Live price estimate for airport-transfer — fetched from the server using
+  // the real Google Routes API so the distance reflects the actual addresses.
+  const [estimate, setEstimate] = useState<{ price: number; distanceKm?: number; ratePerKm?: number } | null>(null);
+  const [estimating, setEstimating] = useState(false);
+
+  useEffect(() => {
+    if (state.serviceType !== 'airport-transfer') return;
+    const pickup  = state.pickupAddress.trim();
+    const dropoff = state.destinationAddress.trim();
+    if (pickup.length < 5 || dropoff.length < 5) { setEstimate(null); return; }
+    setEstimating(true);
+    const params = new URLSearchParams({
+      serviceType: 'airport-transfer',
+      vehicleSlug: selectedVehicle.id,
+      pickup,
+      dropoff,
+    });
+    const timer = setTimeout(() => {
+      fetch(`/api/bookings/estimate?${params}`)
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.ok) {
+            setEstimate({ price: data.price, distanceKm: data.distanceKm, ratePerKm: data.breakdown?.ratePerUnit });
+            if (typeof data.distanceKm === 'number') {
+              onUpdateState({ sampleDistanceKm: data.distanceKm });
+            }
+          } else {
+            setEstimate(null);
+          }
+        })
+        .catch(() => setEstimate(null))
+        .finally(() => setEstimating(false));
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [state.serviceType, state.pickupAddress, state.destinationAddress, selectedVehicle.id]);
 
   const priceCalc = calculatePrice(state.serviceType, selectedVehicle, {
-    distanceKm: state.sampleDistanceKm,
+    distanceKm: state.sampleDistanceKm ?? undefined,
     durationHours: state.durationHours,
+    flatFare: state.flatFare,
   });
 
-  const isMinHoursValid = state.serviceType === 'airport-transfer' || state.durationHours >= 4;
+  const isMinHoursValid = state.serviceType === 'airport-transfer' || state.serviceType === 'city-to-city' || state.durationHours >= 4;
   const isAirport = state.serviceType === 'airport-transfer';
 
-  const passengerOptions = Array.from({ length: selectedVehicle.passengers + 2 }, (_, i) => i + 1);
+  const PASSENGER_RANGES = [
+    { label: "1 – 3 passengers", value: 3 },
+    { label: "3 – 5 passengers", value: 5 },
+    { label: "5 – 7 passengers", value: 7 },
+    { label: "7 – 10 passengers", value: 10 },
+  ];
   const luggageOptions = Array.from({ length: selectedVehicle.luggage + 4 }, (_, i) => i);
   const luggageLabel = LUGGAGE_TYPE_LABEL[state.luggageType];
 
@@ -60,8 +103,8 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
           onChange={(e) => onUpdateState({ passengers: Number(e.target.value) })}
           className="w-full text-[16px] sm:text-sm font-medium text-zinc-900 bg-zinc-50 border border-zinc-200 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-1 focus:ring-zinc-950"
         >
-          {passengerOptions.map((n) => (
-            <option key={n} value={n}>{n} passenger{n === 1 ? '' : 's'}</option>
+          {PASSENGER_RANGES.map((r) => (
+            <option key={r.value} value={r.value}>{r.label}</option>
           ))}
         </select>
       </div>
@@ -79,7 +122,7 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
       </div>
       {state.passengers > selectedVehicle.passengers && (
         <p className="text-[11px] text-amber-700 bg-amber-50 p-1.5 rounded border border-amber-200">
-          Note: Requested {state.passengers} passengers exceeds standard {selectedVehicle.name} seating ({selectedVehicle.passengers}).
+          Note: Up to {state.passengers} passengers may exceed standard {selectedVehicle.name} seating ({selectedVehicle.passengers}).
         </p>
       )}
     </div>
@@ -105,56 +148,97 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
         {isAirport ? (
           <>
           <div className="divide-y divide-zinc-100 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
-            {/* Route Graphic */}
+            {/* Route Map */}
             <div className="relative bg-[#f4f4f7] p-2.5 border-b border-zinc-200/70 lg:shrink-0">
-              <div className="relative rounded-xl overflow-hidden bg-gradient-to-br from-zinc-100 to-zinc-200 border border-zinc-300/60 p-3 flex flex-col justify-between" style={{minHeight: '10rem'}}>
-                <svg className="absolute inset-0 w-full h-full text-zinc-300/60" viewBox="0 0 300 180" fill="currentColor" preserveAspectRatio="none">
-                  <polygon points="20,40 80,20 160,25 240,15 280,60 260,130 190,165 110,160 40,120" />
-                </svg>
-                <svg className="absolute inset-0 w-full h-full" viewBox="0 0 300 180" fill="none" stroke="#cbd5e1" strokeWidth="4" strokeLinecap="round">
-                  <path d="M 10 110 Q 70 80, 140 100 T 290 85" />
-                </svg>
-                <svg className="absolute inset-0 w-full h-full z-10" viewBox="0 0 300 180" fill="none" stroke="#090a0c" strokeWidth="3.5" strokeLinecap="round">
-                  <path d="M 210 35 C 190 70, 160 90, 140 145" />
-                </svg>
-                <div className="relative z-20 flex justify-between items-start">
-                  <div className="bg-white/95 backdrop-blur-xs border border-zinc-300 shadow-sm rounded-lg p-1.5 text-[10px] max-w-[130px]">
-                    <span className="text-[9px] uppercase font-bold text-zinc-400 block tracking-wider">Drop-off</span>
-                    <span className="font-semibold text-zinc-900 truncate block">Heathrow - T5</span>
+              {(() => {
+                const pickup  = state.pickupAddress.trim();
+                const dropoff = state.destinationAddress.trim();
+                const embedKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY
+                const mapSrc  = embedKey && pickup.length >= 5 && dropoff.length >= 5
+                  ? `https://www.google.com/maps/embed/v1/directions?key=${embedKey}&origin=${encodeURIComponent(pickup)}&destination=${encodeURIComponent(dropoff)}&mode=driving`
+                  : null;
+                return (
+                  <div className="relative rounded-xl overflow-hidden border border-zinc-300/60 p-3 flex flex-col justify-between" style={{minHeight: '12rem'}}>
+                    {/* Fallback gradient always present; map image loads on top */}
+                    <div className="absolute inset-0 bg-gradient-to-br from-zinc-100 to-zinc-200" />
+                    {mapSrc && (
+                      <iframe
+                        src={mapSrc}
+                        title="Route map"
+                        className="absolute inset-0 w-full h-full border-0"
+                        loading="lazy"
+                      />
+                    )}
+                    {/* Subtle vignette so label cards stay legible over any map tile */}
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/5 via-transparent to-black/20 pointer-events-none" />
+                    <div className="relative z-20 flex justify-between items-start">
+                      <div className="bg-white/95 backdrop-blur-xs border border-zinc-300 shadow-sm rounded-lg p-1.5 text-[10px] max-w-[130px]">
+                        <span className="text-[9px] uppercase font-bold text-zinc-400 block tracking-wider">Drop-off</span>
+                        <span className="font-semibold text-zinc-900 truncate block">
+                          {state.destinationAddress ? state.destinationAddress.slice(0, 20) + (state.destinationAddress.length > 20 ? '…' : '') : '—'}
+                        </span>
+                      </div>
+                      <div className="bg-zinc-950 text-white border border-zinc-800 shadow-sm rounded-lg p-1.5 text-[10px] max-w-[130px] text-right">
+                        <span className="text-[9px] uppercase font-bold text-zinc-400 block tracking-wider">Pickup</span>
+                        <span className="font-semibold text-white truncate block">
+                          {state.pickupAddress ? state.pickupAddress.slice(0, 20) + (state.pickupAddress.length > 20 ? '…' : '') : '—'}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="relative z-20 self-center bg-zinc-950 text-white px-3 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 shadow-md">
+                      <Plane className="w-3 h-3 text-zinc-300" />
+                      <span>{estimating ? 'Calculating…' : estimate ? `${estimate.distanceKm ?? '?'} km` : 'Airport Transfer'}</span>
+                    </div>
+                    <div className="relative z-20 flex items-center justify-between text-[9px] text-white/70 font-medium drop-shadow">
+                      <span>Route overview</span>
+                      <span>© Google Maps</span>
+                    </div>
                   </div>
-                  <div className="bg-zinc-950 text-white border border-zinc-800 shadow-sm rounded-lg p-1.5 text-[10px] max-w-[130px] text-right">
-                    <span className="text-[9px] uppercase font-bold text-zinc-400 block tracking-wider">Pickup</span>
-                    <span className="font-semibold text-white truncate block">The Langham, W1</span>
-                  </div>
-                </div>
-                <div className="relative z-20 self-center bg-zinc-950 text-white px-3 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 shadow-md">
-                  <Plane className="w-3 h-3 text-zinc-300" />
-                  <span>LHR Terminal 5</span>
-                </div>
-                <div className="relative z-20 flex items-center justify-between text-[9px] text-zinc-500 font-medium">
-                  <span>Route overview · Not to scale</span>
-                  <span>Indicative only</span>
-                </div>
-              </div>
+                );
+              })()}
             </div>
 
             {/* Price breakdown */}
             <div className="p-3 sm:p-3.5 lg:shrink-0">
               <div className="bg-zinc-50 rounded-xl border border-zinc-200/80 p-3 text-xs text-zinc-600 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span>Base fare (illustrative)</span>
-                  <span className="font-semibold text-zinc-900">{priceCalc.baseFare !== null ? `£${priceCalc.baseFare.toFixed(2)}` : 'To be confirmed'}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Booking fee (illustrative)</span>
-                  <span className="font-semibold text-zinc-900">£{priceCalc.bookingFee.toFixed(2)}{priceCalc.bookingFee === 0 ? ' (not configured)' : ''}</span>
-                </div>
-                <div className="pt-1.5 mt-1 border-t border-zinc-200 flex items-center justify-between">
-                  <span className="font-bold text-zinc-950">Illustrative total</span>
-                  <span className="font-extrabold text-zinc-950 text-sm">
-                    {priceCalc.total !== null ? `£${priceCalc.total.toFixed(2)}` : 'To be confirmed'}
-                  </span>
-                </div>
+                {estimating ? (
+                  <div className="flex items-center gap-2 py-1 text-zinc-400">
+                    <div className="w-3 h-3 rounded-full border border-zinc-300 border-t-zinc-600 animate-spin shrink-0" />
+                    <span>Calculating price…</span>
+                  </div>
+                ) : estimate ? (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span>
+                        {estimate.ratePerKm != null && estimate.distanceKm != null
+                          ? `£${estimate.ratePerKm.toFixed(2)}/km · ${estimate.distanceKm} km`
+                          : 'Base fare'}
+                      </span>
+                      <span className="font-semibold text-zinc-900">£{estimate.price.toFixed(2)}</span>
+                    </div>
+                    <div className="pt-1.5 mt-1 border-t border-zinc-200 flex items-center justify-between">
+                      <span className="font-bold text-zinc-950">Total</span>
+                      <span className="font-extrabold text-zinc-950 text-sm">£{estimate.price.toFixed(2)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span>Base fare</span>
+                      <span className="font-semibold text-zinc-900">{priceCalc.baseFare !== null ? `£${priceCalc.baseFare.toFixed(2)}` : 'To be confirmed'}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Booking fee</span>
+                      <span className="font-semibold text-zinc-900">£{priceCalc.bookingFee.toFixed(2)}{priceCalc.bookingFee === 0 ? ' (not configured)' : ''}</span>
+                    </div>
+                    <div className="pt-1.5 mt-1 border-t border-zinc-200 flex items-center justify-between">
+                      <span className="font-bold text-zinc-950">Total</span>
+                      <span className="font-extrabold text-zinc-950 text-sm">
+                        {priceCalc.total !== null ? `£${priceCalc.total.toFixed(2)}` : 'To be confirmed'}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -167,15 +251,7 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
                 </div>
                 <div className="flex-1 min-w-0">
                   <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">Pickup address</span>
-                  {editingPickup ? (
-                    <div className="mt-1 flex gap-2">
-                      <LocationInput value={state.pickupAddress} onChange={(v) => onUpdateState({ pickupAddress: v })} popClassName="!bg-zinc-900/95"
-                        className="w-full text-[16px] sm:text-xs border border-zinc-300 rounded px-2 py-1" />
-                      <button onClick={() => setEditingPickup(false)} className="text-[11px] bg-zinc-950 text-white px-2 py-1 rounded">Done</button>
-                    </div>
-                  ) : (
-                    <p onClick={() => setEditingPickup(true)} className="text-xs font-medium text-zinc-900 truncate hover:underline cursor-pointer">{state.pickupAddress}</p>
-                  )}
+                  <p className="text-xs font-medium text-zinc-900 truncate">{state.pickupAddress}</p>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
@@ -184,15 +260,7 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
                 </div>
                 <div className="flex-1 min-w-0">
                   <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">Airport &amp; terminal</span>
-                  {editingDestination ? (
-                    <div className="mt-1 flex gap-2">
-                      <LocationInput value={state.destinationAddress} onChange={(v) => onUpdateState({ destinationAddress: v })} popClassName="!bg-zinc-900/95"
-                        className="w-full text-[16px] sm:text-xs border border-zinc-300 rounded px-2 py-1" />
-                      <button onClick={() => setEditingDestination(false)} className="text-[11px] bg-zinc-950 text-white px-2 py-1 rounded">Done</button>
-                    </div>
-                  ) : (
-                    <p onClick={() => setEditingDestination(true)} className="text-xs font-medium text-zinc-900 truncate hover:underline cursor-pointer">{state.destinationAddress}</p>
-                  )}
+                  <p className="text-xs font-medium text-zinc-900 truncate">{state.destinationAddress}</p>
                 </div>
               </div>
             </div>
@@ -202,7 +270,7 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400">Selected Vehicle</span>
                 <span className="text-xs font-bold text-zinc-950">
-                  {priceCalc.total !== null ? `£${priceCalc.total.toFixed(2)} est.` : 'Price to be confirmed'}
+                  {estimating ? 'Calculating…' : estimate ? `£${estimate.price.toFixed(2)} est.` : priceCalc.total !== null ? `£${priceCalc.total.toFixed(2)} est.` : 'Price to be confirmed'}
                 </span>
               </div>
               <div className="flex items-center gap-3 bg-zinc-50 p-2.5 rounded-xl border border-zinc-200/80">
@@ -224,7 +292,7 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
                     <User className="w-4 h-4 text-zinc-500 shrink-0" />
                     <div>
                       <span className="text-[10px] text-zinc-400 block">Passengers</span>
-                      <span className="text-xs font-semibold text-zinc-900">{state.passengers}</span>
+                      <span className="text-xs font-semibold text-zinc-900">{PASSENGER_RANGES.find((r) => r.value === state.passengers)?.label ?? `Up to ${state.passengers}`}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -252,18 +320,60 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
         ) : (
           <>
           <div className="divide-y divide-zinc-100 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
+            {/* Route Map — shown when both pickup and destination are set */}
+            {(() => {
+              const pickup = state.pickupAddress.trim();
+              const dropoff = state.destinationAddress.trim();
+              if (pickup.length < 5 || dropoff.length < 5) return null;
+              const embedKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY;
+              const mapSrc = embedKey
+                ? `https://www.google.com/maps/embed/v1/directions?key=${embedKey}&origin=${encodeURIComponent(pickup)}&destination=${encodeURIComponent(dropoff)}&mode=driving`
+                : null;
+              return (
+                <div className="relative bg-[#f4f4f7] p-2.5 border-b border-zinc-200/70 lg:shrink-0">
+                  <div className="relative rounded-xl overflow-hidden border border-zinc-300/60 p-3 flex flex-col justify-between" style={{minHeight: '10rem'}}>
+                    <div className="absolute inset-0 bg-gradient-to-br from-zinc-100 to-zinc-200" />
+                    {mapSrc && (
+                      <iframe src={mapSrc} title="Route map" className="absolute inset-0 w-full h-full border-0" loading="lazy" />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/5 via-transparent to-black/20 pointer-events-none" />
+                    <div className="relative z-20 flex justify-between items-start">
+                      <div className="bg-white/95 backdrop-blur-xs border border-zinc-300 shadow-sm rounded-lg p-1.5 text-[10px] max-w-[130px]">
+                        <span className="text-[9px] uppercase font-bold text-zinc-400 block tracking-wider">Drop-off</span>
+                        <span className="font-semibold text-zinc-900 truncate block">{dropoff.slice(0, 20)}{dropoff.length > 20 ? '…' : ''}</span>
+                      </div>
+                      <div className="bg-zinc-950 text-white border border-zinc-800 shadow-sm rounded-lg p-1.5 text-[10px] max-w-[130px] text-right">
+                        <span className="text-[9px] uppercase font-bold text-zinc-400 block tracking-wider">Pickup</span>
+                        <span className="font-semibold text-white truncate block">{pickup.slice(0, 20)}{pickup.length > 20 ? '…' : ''}</span>
+                      </div>
+                    </div>
+                    <div className="relative z-20 self-center bg-zinc-950 text-white px-3 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 shadow-md">
+                      <MapPin className="w-3 h-3 text-zinc-300" />
+                      <span>Route Overview</span>
+                    </div>
+                    <div className="relative z-20 flex items-center justify-between text-[9px] text-white/70 font-medium drop-shadow">
+                      <span>Route overview</span>
+                      <span>© Google Maps</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Service heading + price */}
             <div className="p-4 sm:p-5">
               <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">
-                {state.serviceType === 'day-booking' ? 'Day Chauffeur' : 'Hourly Chauffeur'}
+                {state.serviceType === 'day-booking' ? 'Day Chauffeur' : state.serviceType === 'sightseeing-chauffeur' ? 'Sightseeing Chauffeur' : state.serviceType === 'city-to-city' ? 'City to City' : 'Hourly Chauffeur'}
               </span>
               <div className="flex items-start justify-between mt-1">
-                <h4 className="text-xl font-bold text-zinc-950">{state.serviceType === 'day-booking' ? 'At your disposal' : 'By the hour'}</h4>
+                <h4 className="text-xl font-bold text-zinc-950">
+                  {state.serviceType === 'day-booking' ? 'At your disposal' : state.serviceType === 'city-to-city' ? 'Fixed route fare' : 'By the hour'}
+                </h4>
                 <span className="text-xl font-extrabold text-zinc-950 shrink-0">
                   {priceCalc.total !== null ? `£${priceCalc.total.toFixed(2)}` : 'To be confirmed'}
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400 mt-0.5">Illustrative estimate · GBP · Not UTS rates</p>
+              <p className="text-[11px] text-zinc-400 mt-0.5">GBP · UTS rates apply</p>
             </div>
 
             {/* Vehicle */}
@@ -283,49 +393,44 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
             <div className="p-4 sm:p-5 space-y-3.5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-zinc-800">Pickup Details</span>
-                <button type="button" onClick={() => setEditingPickup((v) => !v)} className="text-[11px] font-semibold text-zinc-600 underline hover:text-zinc-950">Edit</button>
               </div>
 
               <div>
                 <span className="text-[11px] text-zinc-500 block">Pickup address</span>
-                {editingPickup ? (
-                  <div className="mt-1 flex gap-2">
-                    <LocationInput value={state.pickupAddress} onChange={(v) => onUpdateState({ pickupAddress: v })} popClassName="!bg-zinc-900/95"
-                      className="w-full text-[16px] sm:text-xs border border-zinc-300 rounded px-2 py-1" />
-                    <button onClick={() => setEditingPickup(false)} className="text-[11px] bg-zinc-950 text-white px-2 py-1 rounded">Done</button>
-                  </div>
-                ) : (
-                  <p className="text-xs font-medium text-zinc-900">{state.pickupAddress}</p>
-                )}
+                <p className="text-xs font-medium text-zinc-900">{state.pickupAddress}</p>
               </div>
 
               <div>
                 <span className="text-[11px] text-zinc-500 block">Date &amp; Pickup Time</span>
                 <p className="text-xs font-medium text-zinc-900">{state.pickupDate} · {state.pickupTime}</p>
-                <p className="text-xs text-zinc-600 mt-0.5">{state.durationHours} hours · Estimated end {addHours(state.pickupTime, state.durationHours)}</p>
+                {state.serviceType !== 'city-to-city' && (
+                  <p className="text-xs text-zinc-600 mt-0.5">{state.durationHours} hours · Estimated end {addHours(state.pickupTime, state.durationHours)}</p>
+                )}
               </div>
 
               <div>
-                {state.serviceType === 'day-booking' ? (
+                {state.serviceType === 'sightseeing-chauffeur' ? (
                   <>
-                    <span className="text-[11px] text-zinc-500 block mb-1">Final destination · Optional</span>
-                    <p className="text-xs font-bold text-zinc-900">{state.destinationAddress || 'Flexible itinerary — not specified'}</p>
-                  </>
-                ) : state.stops.length > 0 ? (
-                  <>
-                    <span className="text-[11px] text-zinc-500 block mb-1.5">Optional Stops · {state.stops.length}</span>
-                    <div className="space-y-1">
-                      {state.stops.map((stop, idx) => (
-                        <p key={stop.id} className="text-xs font-medium text-zinc-900">
-                          <span className="font-bold">{idx + 1}</span>&nbsp;&nbsp;{stop.address}
-                        </p>
-                      ))}
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-[11px] text-zinc-500">Drop-off address</span>
+                      <button type="button" onClick={() => setEditingDropoff((v) => !v)} className="text-[11px] font-semibold text-zinc-600 underline hover:text-zinc-950">Edit</button>
                     </div>
+                    {editingDropoff ? (
+                      <div className="mt-1 flex gap-2">
+                        <PlacesInput value={state.destinationAddress} onChange={(v) => onUpdateState({ destinationAddress: v })} popClassName="!bg-zinc-900/95"
+                          className="w-full text-[16px] sm:text-xs border border-zinc-300 rounded px-2 py-1" />
+                        <button onClick={() => setEditingDropoff(false)} className="text-[11px] bg-zinc-950 text-white px-2 py-1 rounded shrink-0">Done</button>
+                      </div>
+                    ) : (
+                      <p className="text-xs font-medium text-zinc-900">{state.destinationAddress || <span className="text-amber-600 font-semibold">Required — please set a drop-off</span>}</p>
+                    )}
                   </>
                 ) : (
                   <>
-                    <span className="text-[11px] text-zinc-500 block mb-1">Final destination · Optional</span>
-                    <p className="text-xs font-bold text-zinc-900">Flexible itinerary — not specified</p>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-[11px] text-zinc-500">Final destination</span>
+                    </div>
+                    <p className="text-xs font-bold text-zinc-900">{state.destinationAddress || 'Flexible itinerary — not specified'}</p>
                   </>
                 )}
               </div>
@@ -336,14 +441,16 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
               <div className="bg-zinc-50 rounded-xl border border-zinc-200/80 p-3.5 text-xs text-zinc-600 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span>
-                    {state.serviceType === 'hourly-chauffeur' && priceCalc.ratePerUnit !== null
+                    {state.serviceType === 'city-to-city'
+                      ? `Fixed intercity fare · ${state.pickupCity ?? ''} → ${state.dropoffCity ?? ''}`
+                      : state.serviceType === 'hourly-chauffeur' && priceCalc.ratePerUnit !== null
                       ? `£${priceCalc.ratePerUnit.toFixed(2)} × ${state.durationHours} hrs`
                       : `Base fare · ${state.durationHours} hrs`}
                   </span>
                   <span className="font-semibold text-zinc-900">{priceCalc.baseFare !== null ? `£${priceCalc.baseFare.toFixed(2)}` : 'TBC'}</span>
                 </div>
                 <div className="pt-1.5 mt-1 border-t border-zinc-200 flex items-center justify-between">
-                  <span className="font-bold text-zinc-950">Illustrative total</span>
+                  <span className="font-bold text-zinc-950">Total</span>
                   <span className="font-extrabold text-zinc-950 text-sm">
                     {priceCalc.total !== null ? `£${priceCalc.total.toFixed(2)}` : 'To be confirmed'}
                   </span>

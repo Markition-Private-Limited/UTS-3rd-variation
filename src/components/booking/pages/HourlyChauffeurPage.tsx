@@ -34,14 +34,14 @@ export const HourlyChauffeurPage: React.FC<HourlyChauffeurPageProps> = ({
       </div>
 
       <VehicleSelector vehicles={fleet} selectedVehicleId={state.selectedVehicleId} onSelectVehicle={onSelectVehicle}
-        serviceType="hourly-chauffeur" distanceKm={state.sampleDistanceKm} durationHours={state.durationHours} />
+        serviceType="hourly-chauffeur" distanceKm={state.sampleDistanceKm ?? undefined} durationHours={state.durationHours} />
 
       <ShowcaseCarousel serviceType="hourly-chauffeur" selectedVehicle={selectedVehicle} />
       <WhatsIncluded serviceType="hourly-chauffeur" />
       <CapacityLuggage selectedVehicle={selectedVehicle} currentLuggageType={state.luggageType}
         onLuggageTypeChange={(t) => onUpdateState({ luggageType: t })} serviceType="hourly-chauffeur" />
       <PriceBreakdown serviceType="hourly-chauffeur" selectedVehicle={selectedVehicle}
-        distanceKm={state.sampleDistanceKm} durationHours={state.durationHours} />
+        distanceKm={state.sampleDistanceKm ?? undefined} durationHours={state.durationHours} />
     </div>
   );
 };

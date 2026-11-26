@@ -34,14 +34,14 @@ export const DayBookingPage: React.FC<DayBookingPageProps> = ({
       </div>
 
       <VehicleSelector vehicles={fleet} selectedVehicleId={state.selectedVehicleId} onSelectVehicle={onSelectVehicle}
-        serviceType="day-booking" distanceKm={state.sampleDistanceKm} durationHours={state.durationHours} />
+        serviceType="day-booking" distanceKm={state.sampleDistanceKm ?? undefined} durationHours={state.durationHours} />
 
       <ShowcaseCarousel serviceType="day-booking" selectedVehicle={selectedVehicle} />
       <WhatsIncluded serviceType="day-booking" />
       <CapacityLuggage selectedVehicle={selectedVehicle} currentLuggageType={state.luggageType}
         onLuggageTypeChange={(t) => onUpdateState({ luggageType: t })} serviceType="day-booking" />
       <PriceBreakdown serviceType="day-booking" selectedVehicle={selectedVehicle}
-        distanceKm={state.sampleDistanceKm} durationHours={state.durationHours} />
+        distanceKm={state.sampleDistanceKm ?? undefined} durationHours={state.durationHours} />
     </div>
   );
 };

@@ -1,3 +1,16 @@
+export const AIRPORTS: string[] = [
+  "London Heathrow Airport (LHR), Terminal 2",
+  "London Heathrow Airport (LHR), Terminal 3",
+  "London Heathrow Airport (LHR), Terminal 4",
+  "London Heathrow Airport (LHR), Terminal 5",
+  "London Gatwick Airport (LGW), North Terminal",
+  "London Gatwick Airport (LGW), South Terminal",
+  "London Stansted Airport (STN)",
+  "London Luton Airport (LTN)",
+  "London City Airport (LCY)",
+  "Manchester Airport (MAN)",
+];
+
 export const LOCATIONS: string[] = [
   "London Heathrow Airport (LHR), Terminal 2",
   "London Heathrow Airport (LHR), Terminal 3",

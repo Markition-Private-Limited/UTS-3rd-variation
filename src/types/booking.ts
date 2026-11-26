@@ -1,4 +1,4 @@
-export type ServiceType = 'airport-transfer' | 'day-booking' | 'hourly-chauffeur';
+export type ServiceType = 'airport-transfer' | 'day-booking' | 'hourly-chauffeur' | 'sightseeing-chauffeur' | 'city-to-city';
 
 export type VehicleTier = 'economy' | 'business' | 'first' | 'mpv' | 'first-class-van' | 'van' | 'standard-van';
 
@@ -20,18 +20,11 @@ export interface Vehicle {
   fixedFare?: number;
 }
 
-export interface ItineraryStop {
-  id: string;
-  address: string;
-  notes?: string;
-  estimatedArrival?: string;
-}
-
 export interface BookingState {
   serviceType: ServiceType;
   selectedVehicleId: string;  // DB slug
   transferDirection: 'departure' | 'arrival';
-  sampleDistanceKm: number;
+  sampleDistanceKm: number | null;
   flightNumber: string;
   airportTerminal: string;
   pickupAddress: string;
@@ -39,9 +32,13 @@ export interface BookingState {
   pickupDate: string;
   pickupTime: string;
   durationHours: number;
-  stops: ItineraryStop[];
   passengers: number;
   luggageCount: number;
   luggageType: 'carry-on' | 'check-in' | 'large';
   specialInstructions: string;
+  // city-to-city only
+  routeSlug?: string;
+  flatFare?: number;
+  pickupCity?: string;
+  dropoffCity?: string;
 }

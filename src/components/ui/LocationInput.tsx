@@ -11,6 +11,7 @@ export default function LocationInput({
   popClassName = "",
   dropUp = false,
   autoFocus,
+  presetOptions,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -19,11 +20,12 @@ export default function LocationInput({
   popClassName?: string;
   dropUp?: boolean;
   autoFocus?: boolean;
+  presetOptions?: string[];
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const ref = useRef<HTMLDivElement>(null);
-  const matches = open ? suggestLocations(value) : [];
+  const matches = open ? (value.trim() ? suggestLocations(value) : (presetOptions ?? [])) : [];
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -73,7 +75,8 @@ export default function LocationInput({
       {matches.length > 0 && (
         <ul
           role="listbox"
-          className={`absolute left-0 z-50 max-h-60 w-[min(22rem,90vw)] overflow-y-auto rounded-2xl border border-white/25 bg-black/75 p-1.5 text-left text-white shadow-[0_16px_50px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)] backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          onWheel={(e) => e.stopPropagation()}
+          className={`absolute left-0 z-50 max-h-60 w-[min(22rem,90vw)] overflow-y-auto rounded-2xl border border-white/25 bg-black/75 p-1.5 text-left text-white shadow-[0_16px_50px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)] backdrop-blur-xl [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/20 ${
             dropUp ? "bottom-full mb-3" : "top-full mt-2"
           } ${popClassName}`}
         >

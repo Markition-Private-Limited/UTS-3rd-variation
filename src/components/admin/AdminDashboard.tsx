@@ -103,7 +103,7 @@ function BookingDetailPanel({
       .finally(() => setLoading(false));
   }, [bookingRef]);
 
-  const changeStatus = async (newStatus: 'Completed' | 'Cancelled') => {
+  const changeStatus = async (newStatus: 'Confirmed' | 'Completed' | 'Cancelled') => {
     setUpdating(true);
     setStatusError('');
     try {
@@ -186,20 +186,31 @@ function BookingDetailPanel({
               {booking.transaction_reference && <Row label="Txn ref" value={booking.transaction_reference} />}
             </Section>
 
-            {/* Status change — only Confirmed bookings */}
-            {booking.status === 'Confirmed' && (
+            {/* Status change — Pending and Confirmed bookings */}
+            {(booking.status === 'Pending' || booking.status === 'Confirmed') && (
               <Section title="Change Status">
                 {statusError && (
                   <p className="text-red-400 text-xs mb-3">{statusError}</p>
                 )}
                 <div className="flex gap-3">
-                  <button
-                    disabled={updating}
-                    onClick={() => changeStatus('Completed')}
-                    className="flex-1 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold tracking-wide transition-colors disabled:opacity-50"
-                  >
-                    Mark Completed
-                  </button>
+                  {booking.status === 'Pending' && (
+                    <button
+                      disabled={updating}
+                      onClick={() => changeStatus('Confirmed')}
+                      className="flex-1 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold tracking-wide transition-colors disabled:opacity-50"
+                    >
+                      Confirm Booking
+                    </button>
+                  )}
+                  {booking.status === 'Confirmed' && (
+                    <button
+                      disabled={updating}
+                      onClick={() => changeStatus('Completed')}
+                      className="flex-1 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold tracking-wide transition-colors disabled:opacity-50"
+                    >
+                      Mark Completed
+                    </button>
+                  )}
                   <button
                     disabled={updating}
                     onClick={() => changeStatus('Cancelled')}
@@ -264,6 +275,7 @@ export function AdminDashboard() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [selectedRef, setSelectedRef] = useState<string | null>(null);
+  const [dbStatus, setDbStatus] = useState<'ok' | 'error' | null>(null);
 
   // Filters
   const [filterDate, setFilterDate] = useState('');
@@ -296,10 +308,14 @@ export function AdminDashboard() {
     }
   }, [filterDate, filterCustomer]);
 
-  // Initial load
+  // Initial load + DB health check
   useEffect(() => {
     fetchStats();
     fetchBookings(1);
+    fetch('/api/health')
+      .then((r) => r.json())
+      .then((d) => setDbStatus(d.db?.connected ? 'ok' : 'error'))
+      .catch(() => setDbStatus('error'));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -327,6 +343,15 @@ export function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-neutral-950 flex flex-col">
+      {dbStatus === 'error' && (
+        <div className="bg-red-950 border-b border-red-800 px-6 py-2.5 flex items-center gap-3">
+          <span className="inline-block w-2 h-2 rounded-full bg-red-500 shrink-0 animate-pulse" />
+          <p className="text-xs text-red-300 font-medium">
+            <span className="font-bold text-red-200">Database unreachable.</span>{' '}
+            The site is running on static seed data — bookings, pricing and admin actions will not work. Check your MongoDB Atlas network access list.
+          </p>
+        </div>
+      )}
       {/* Top bar */}
       <header className="border-b border-neutral-800 px-6 py-4 flex items-center justify-between shrink-0">
         <div>

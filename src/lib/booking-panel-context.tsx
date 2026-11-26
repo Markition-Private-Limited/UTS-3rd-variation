@@ -14,10 +14,10 @@ import { scrollToPageTop } from "@/lib/lenis-singleton";
 
 const TAB_TO_SERVICE: Record<Tab, ServiceType> = {
   "Airport Transfer": "transfer",
-  "Sightseeing Chauffeur": "hourly",
+  "Sightseeing Chauffeur": "sightseeing",
   "Hourly Chauffeur": "hourly",
   "Day Service": "day",
-  "City to City": "transfer",
+  "City to City": "city-to-city",
 };
 
 const EMPTY_FORM: HeroForm = { pickup: "", destination: "", date: "", time: "" };
@@ -46,6 +46,11 @@ type BookingPanelCtx = {
   _setPassengers: (n: number) => void;
   _touched: boolean;
   _handleSubmit: (e: React.FormEvent) => void;
+  _timeErr: string;
+  _pickupCity: string;
+  _setPickupCity: (v: string) => void;
+  _dropoffCity: string;
+  _setDropoffCity: (v: string) => void;
 };
 
 const BookingPanelContext = createContext<BookingPanelCtx>({
@@ -66,6 +71,11 @@ const BookingPanelContext = createContext<BookingPanelCtx>({
   _setPassengers: () => {},
   _touched: false,
   _handleSubmit: () => {},
+  _timeErr: "",
+  _pickupCity: "",
+  _setPickupCity: () => {},
+  _dropoffCity: "",
+  _setDropoffCity: () => {},
 });
 
 export function useBookingPanel() {
@@ -82,8 +92,11 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
   const [direction, setDirection] = useState<Direction>("departure");
   const [form, setForm] = useState<HeroForm>(EMPTY_FORM);
   const [touched, setTouched] = useState(false);
-  const [passengers, setPassengers] = useState(1);
+  const [passengers, setPassengers] = useState(3);
   const [duration, setDuration] = useState(8);
+  const [timeErr, setTimeErr] = useState("");
+  const [pickupCity, setPickupCity] = useState("");
+  const [dropoffCity, setDropoffCity] = useState("");
 
   const openBookingPanel = (nextTab: Tab = "Airport Transfer", showAllTabs = false) => {
     setTab(nextTab);
@@ -91,8 +104,11 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
     setDirection("departure");
     setDuration(getDefaultDuration(nextTab));
     setTouched(false);
+    setTimeErr("");
     setForm(EMPTY_FORM);
-    setPassengers(1);
+    setPassengers(3);
+    setPickupCity("");
+    setDropoffCity("");
     setPanelOpen(true);
     scrollToPageTop();
   };
@@ -102,11 +118,67 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setTouched(true);
-    const needsDestination = tab === "Airport Transfer" || tab === "City to City";
+
+    if (tab === "City to City") {
+      // City-to-city validation: cities must be valid, and one must be London
+      const pc = pickupCity.trim();
+      const dc = dropoffCity.trim();
+      if (!pc || !dc) return;
+      const londonPick = pc === "London";
+      const londonDrop = dc === "London";
+      if (londonPick === londonDrop) return; // both London or neither London
+      if (!form.pickup.trim() || !form.destination.trim() || !form.date || !form.time) return;
+
+      if (form.date && form.time) {
+        const booking = new Date(`${form.date}T${form.time}:00`);
+        const minAllowed = new Date(Date.now() + 2 * 60 * 60 * 1000);
+        if (booking < minAllowed) {
+          setTimeErr("Pickup must be at least 2 hours from now.");
+          return;
+        }
+      }
+      setTimeErr("");
+
+      const nonLondonCity = londonPick ? dc : pc;
+      const routeSlug = `london-${nonLondonCity.toLowerCase()}`;
+      const draft: BookingDraft = {
+        service: "city-to-city",
+        pickup: form.pickup,
+        dropoff: form.destination,
+        date: form.date,
+        time: form.time,
+        passengers,
+        routeSlug,
+        pickupCity: pc,
+        dropoffCity: dc,
+      };
+      try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* storage unavailable */ }
+      setForm(EMPTY_FORM);
+      setTouched(false);
+      setTimeErr("");
+      setPanelOpen(false);
+      setPassengers(3);
+      setPickupCity("");
+      setDropoffCity("");
+      router.push("/book");
+      return;
+    }
+
+    const needsDestination = tab === "Airport Transfer" || tab === "Sightseeing Chauffeur";
     const required: (keyof HeroForm)[] = needsDestination
       ? ["pickup", "destination", "date", "time"]
       : ["pickup", "date", "time"];
     if (required.some((k) => !form[k].trim())) return;
+
+    if (form.date && form.time) {
+      const booking = new Date(`${form.date}T${form.time}:00`);
+      const minAllowed = new Date(Date.now() + 2 * 60 * 60 * 1000);
+      if (booking < minAllowed) {
+        setTimeErr("Pickup must be at least 2 hours from now.");
+        return;
+      }
+    }
+    setTimeErr("");
 
     const draft: BookingDraft = {
       service: TAB_TO_SERVICE[tab],
@@ -125,8 +197,9 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
 
     setForm(EMPTY_FORM);
     setTouched(false);
+    setTimeErr("");
     setPanelOpen(false);
-    setPassengers(1);
+    setPassengers(3);
     router.push("/book");
   };
 
@@ -144,12 +217,17 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
         _duration: duration,
         _setDuration: setDuration,
         _form: form,
-        _onField: (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value })),
-        _onValue: (k, v) => setForm((f) => ({ ...f, [k]: v })),
+        _onField: (key) => (e) => { setForm((f) => ({ ...f, [key]: e.target.value })); setTimeErr(""); },
+        _onValue: (k, v) => { setForm((f) => ({ ...f, [k]: v })); setTimeErr(""); },
         _passengers: passengers,
         _setPassengers: setPassengers,
         _touched: touched,
         _handleSubmit: handleSubmit,
+        _timeErr: timeErr,
+        _pickupCity: pickupCity,
+        _setPickupCity: setPickupCity,
+        _dropoffCity: dropoffCity,
+        _setDropoffCity: setDropoffCity,
       }}
     >
       {children}
@@ -175,6 +253,11 @@ export function BookingPanelOverlay() {
     _setPassengers,
     _touched,
     _handleSubmit,
+    _timeErr,
+    _pickupCity,
+    _setPickupCity,
+    _dropoffCity,
+    _setDropoffCity,
   } = useContext(BookingPanelContext);
 
   const [overlayH, setOverlayH] = useState<number | null>(null);
@@ -243,6 +326,11 @@ export function BookingPanelOverlay() {
               onPassengers={_setPassengers}
               touched={_touched}
               onSubmit={_handleSubmit}
+              timeError={_timeErr}
+              pickupCity={_pickupCity}
+              onPickupCity={_setPickupCity}
+              dropoffCity={_dropoffCity}
+              onDropoffCity={_setDropoffCity}
             />
           </motion.div>
           </div>

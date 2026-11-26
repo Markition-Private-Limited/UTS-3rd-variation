@@ -48,6 +48,32 @@ export const ShowcaseCarousel: React.FC<ShowcaseCarouselProps> = ({ serviceType,
         subtext: 'From back-to-back appointments to an afternoon exploring the capital, enjoy a private chauffeur experience designed around your plans.',
       },
     ],
+    'sightseeing-chauffeur': [
+      {
+        image: '/booking/images/uts_airport_hero_v3.webp',
+        caption: "London's landmarks, at an unhurried, elevated pace.",
+        subtext: "Discover London's most iconic sights with a knowledgeable private chauffeur. From the Tower of London to Buckingham Palace, every stop is seamlessly arranged.",
+      },
+      {
+        image: selectedVehicle.image2 || selectedVehicle.image,
+        caption: `Arrive at every landmark in the ${selectedVehicle.name}.`,
+        heading: 'Your Private London Tour.',
+        subtext: "No queues, no itinerary stress — just a composed, premium experience across the city's most celebrated destinations.",
+      },
+    ],
+    'city-to-city': [
+      {
+        image: '/booking/images/uts_airport_hero_v3.webp',
+        caption: 'A composed intercity journey, door to door.',
+        subtext: `Travel between London and your destination in complete comfort. Flat-fare pricing, a professional chauffeur, and no hidden charges — just a seamless intercity experience.`,
+      },
+      {
+        image: selectedVehicle.image2 || selectedVehicle.image,
+        caption: `The ${selectedVehicle.name} — your intercity companion.`,
+        heading: 'Fixed Fare. No Surprises.',
+        subtext: 'Every city-to-city route is priced as a flat fare, confirmed at booking. No distance surcharges, no congestion add-ons — just the price you agreed.',
+      },
+    ],
   };
 
   // Only the selected vehicle's own photo is shown.

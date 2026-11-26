@@ -21,8 +21,9 @@ interface VehicleSelectorProps {
   selectedVehicleId: string;
   onSelectVehicle: (id: string) => void;
   serviceType: ServiceType;
-  distanceKm: number;
+  distanceKm?: number;
   durationHours: number;
+  flatFares?: Record<string, number | null>;
 }
 
 export const VehicleSelector: React.FC<VehicleSelectorProps> = ({
@@ -32,6 +33,7 @@ export const VehicleSelector: React.FC<VehicleSelectorProps> = ({
   serviceType,
   distanceKm,
   durationHours,
+  flatFares,
 }) => {
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -288,13 +290,14 @@ export const VehicleSelector: React.FC<VehicleSelectorProps> = ({
         <div ref={trackRef} className={`relative flex w-max gap-4 will-change-transform ${isDragging ? 'pointer-events-none' : ''}`}>
         {vehicles.map((vehicle) => {
           const isSelected = vehicle.id === selectedVehicleId;
-          const priceCalc = calculatePrice(serviceType, vehicle, { distanceKm, durationHours });
+          const flatFare = flatFares ? flatFares[vehicle.id] ?? undefined : undefined;
+          const priceCalc = calculatePrice(serviceType, vehicle, { distanceKm, durationHours, flatFare: flatFare ?? undefined });
 
           return (
             <div
               key={vehicle.id}
               onClick={() => onSelectVehicle(vehicle.id)}
-              style={{ width: cardWidth ? `${cardWidth}px` : undefined }}
+              style={cardWidth ? { width: `${cardWidth}px`, minWidth: `${cardWidth}px`, maxWidth: `${cardWidth}px` } : undefined}
               className={`group shrink-0 w-[220px] rounded-xl overflow-hidden cursor-pointer bg-white transition-all duration-500 ease-in-out hover:-translate-y-2 hover:shadow-xl ${
                 isSelected
                   ? 'border-[1.5px] border-zinc-950'
@@ -360,7 +363,7 @@ export const VehicleSelector: React.FC<VehicleSelectorProps> = ({
                   <CardArrow className={`absolute z-[1] left-4 opacity-0 -translate-x-2 transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/btn:opacity-100 group-hover/btn:translate-x-0 ${isSelected ? 'text-zinc-950' : 'text-white'}`} />
                   {/* Label — centered, shifts right slightly on hover */}
                   <span className={`relative z-[1] flex-1 text-center transition-all duration-500 ease-out group-hover/btn:translate-x-[0.5em] ${isSelected ? 'group-hover/btn:text-zinc-950' : 'group-hover/btn:text-white'}`}>
-                    Select {vehicle.name}
+                    Select
                   </span>
                   {/* Exiting arrow — absolute right, exits right on hover */}
                   <CardArrow className={`absolute z-[1] right-4 transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/btn:opacity-0 group-hover/btn:translate-x-3 ${isSelected ? 'group-hover/btn:text-zinc-950' : 'group-hover/btn:text-white'}`} />

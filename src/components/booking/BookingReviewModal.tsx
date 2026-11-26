@@ -24,7 +24,7 @@ export const BookingReviewModal: React.FC<BookingReviewModalProps> = ({
   if (!isOpen) return null;
 
   const priceCalc = calculatePrice(state.serviceType, vehicle, {
-    distanceKm: state.sampleDistanceKm,
+    distanceKm: state.sampleDistanceKm ?? undefined,
     durationHours: state.durationHours,
   });
 
@@ -38,7 +38,7 @@ Date & Time: ${state.pickupDate} at ${state.pickupTime}
 Passengers: ${state.passengers}
 Luggage: ${state.luggageCount}
 Estimated Total: ${priceCalc.total !== null ? `£${priceCalc.total.toFixed(2)}` : 'Price to be confirmed'}
-Notice: Demonstration prototype estimate only.`;
+Pricing calculated from UTS rate card.`;
     navigator.clipboard?.writeText(summaryText);
     setCopied(true);
     setTimeout(() => setCopied(false), 3000);
@@ -106,14 +106,12 @@ Notice: Demonstration prototype estimate only.`;
               </div>
             ) : (
               <div>
-                <span className="font-semibold text-zinc-500 uppercase text-[10px] block mb-1">Stops / Route Overview</span>
-                {state.stops.length > 0 ? (
-                  <ul className="space-y-1 pl-5 list-disc text-zinc-700">
-                    {state.stops.map((s) => <li key={s.id}>{s.address}</li>)}
-                  </ul>
-                ) : (
-                  <p className="text-zinc-600 italic">Continuous hourly standby service in London.</p>
-                )}
+                <span className="font-semibold text-zinc-500 uppercase text-[10px] block mb-1">Route Overview</span>
+                <p className="text-zinc-600 italic">
+                  {state.destinationAddress?.trim()
+                    ? state.destinationAddress
+                    : 'Flexible itinerary — no fixed destination.'}
+                </p>
               </div>
             )}
 
@@ -125,7 +123,7 @@ Notice: Demonstration prototype estimate only.`;
               <div className="text-right">
                 <span className="font-semibold text-zinc-500 uppercase text-[10px] block">Service Term</span>
                 <span className="font-medium text-zinc-900">
-                  {state.serviceType === 'airport-transfer' ? `${state.sampleDistanceKm} km One-Way` : `${state.durationHours} Hours Dedicated`}
+                  {state.serviceType === 'airport-transfer' ? `${state.sampleDistanceKm != null ? state.sampleDistanceKm + ' km' : '—'} One-Way` : `${state.durationHours} Hours Dedicated`}
                 </span>
               </div>
             </div>
@@ -150,7 +148,7 @@ Notice: Demonstration prototype estimate only.`;
               <span className="text-zinc-400 italic">£0.00 (not configured)</span>
             </div>
             <div className="border-t border-zinc-200 pt-2 flex items-baseline justify-between">
-              <span className="font-bold text-sm text-zinc-950">Illustrative Estimated Total:</span>
+              <span className="font-bold text-sm text-zinc-950">Estimated Total:</span>
               <span className="text-xl font-black text-zinc-950">
                 {priceCalc.total !== null ? `£${priceCalc.total.toFixed(2)}` : 'Price to be confirmed'}
               </span>

@@ -168,12 +168,12 @@ export function BookingPanel() {
         </div>
 
         <div className="flex flex-col gap-2.5">
-          <label className="text-[13px] font-light font-sans tracking-[-0.01em]">Passenger</label>
+          <label className="text-[13px] font-light font-sans tracking-[-0.01em]">Passengers</label>
           <select className="border-b border-white/25 bg-transparent py-1.5 text-sm text-white outline-none [&>option]:text-neutral-900">
-            <option>1</option>
-            <option>2</option>
-            <option>3</option>
-            <option>4</option>
+            <option value="3">1 – 3</option>
+            <option value="5">3 – 5</option>
+            <option value="7">5 – 7</option>
+            <option value="10">7 – 10</option>
           </select>
         </div>
 

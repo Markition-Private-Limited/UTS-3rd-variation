@@ -1,4 +1,4 @@
-export type ServiceType = "transfer" | "day" | "hourly";
+export type ServiceType = "transfer" | "day" | "hourly" | "sightseeing" | "city-to-city";
 
 /** Data the hero "Find Your Ride" bar hands over to the /book page. */
 export interface BookingDraft {
@@ -11,6 +11,9 @@ export interface BookingDraft {
   phone?: string;
   passengers?: number;
   duration?: number;
+  routeSlug?: string;
+  pickupCity?: string;
+  dropoffCity?: string;
 }
 
 export const DRAFT_KEY = "uts-booking-draft";

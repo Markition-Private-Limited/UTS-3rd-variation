@@ -111,7 +111,7 @@ export const CapacityLuggage: React.FC<CapacityLuggageProps> = ({
           </div>
           {serviceType !== 'airport-transfer' && (
             <p className="text-[11px] text-zinc-400 mt-2">
-              {selectedVehicle.name} · {luggageOptions.find((o) => o.id === currentLuggageType)?.label.replace('×', 'x')} shown · Illustrative configuration only
+              {selectedVehicle.name} · {luggageOptions.find((o) => o.id === currentLuggageType)?.label.replace('×', 'x')} shown
             </p>
           )}
         </>

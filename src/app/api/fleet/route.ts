@@ -50,6 +50,7 @@ export async function GET() {
     ])
 
     return NextResponse.json({
+      _source: 'db',
       categories: categories.map((c) => c.name),
       vehicles: vehicles.map((v) => ({
         id: v.slug,
@@ -67,8 +68,9 @@ export async function GET() {
     })
   } catch (err) {
     console.error('[api/fleet] DB unavailable, serving seed fallback:', err)
-    return NextResponse.json(fallbackPayload(), {
-      headers: { 'Cache-Control': 'no-store' },
-    })
+    return NextResponse.json(
+      { _source: 'seed-fallback', ...fallbackPayload() },
+      { headers: { 'Cache-Control': 'no-store', 'X-Data-Source': 'seed-fallback' } },
+    )
   }
 }

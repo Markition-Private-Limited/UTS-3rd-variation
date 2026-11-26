@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import LocationInput from "@/components/ui/LocationInput";
+import PlacesInput from "@/components/ui/PlacesInput";
+import { AIRPORTS } from "@/data/locations";
 import PillButtonContent from "@/components/ui/PillButtonContent";
 import BookingTabs, { type Tab } from "@/components/ui/BookingTabs";
 import { TimePicker as ShadcnTimePicker } from "@/components/ui/time-picker";
@@ -246,24 +248,78 @@ export const DURATION_OPTIONS: Record<"Day Service" | "Sightseeing Chauffeur" | 
   "Hourly Chauffeur": [4, 5, 6, 7, 8, 9, 10, 12].map((h) => ({ value: h, label: `${h} hours` })),
 };
 
+const PASSENGER_RANGES = [
+  { label: "1 – 3", max: 3 },
+  { label: "3 – 5", max: 5 },
+  { label: "5 – 7", max: 7 },
+  { label: "7 – 10", max: 10 },
+];
+
+function passengerRangeLabel(value: number) {
+  return PASSENGER_RANGES.find((r) => r.max === value)?.label ?? PASSENGER_RANGES[0].label;
+}
+
 function PassengerField({ value, onChange, lock }: { value: number; onChange: (n: number) => void; lock: (v: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
   return (
     <div ref={ref} onMouseEnter={() => lock(true)} onMouseLeave={() => lock(false)} className="relative flex flex-col gap-2">
-      <Trigger label="Passenger" value={String(value)} placeholder="1" open={open} onToggle={() => setOpen((o) => !o)} icon={<Chevron />} />
+      <Trigger label="Passengers" value={passengerRangeLabel(value)} placeholder="1 – 3" open={open} onToggle={() => setOpen((o) => !o)} icon={<Chevron />} />
       {open && (
-        <div className={`${GLASS_POP} w-32`}>
-          {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+        <div className={`${GLASS_POP} w-36`}>
+          {PASSENGER_RANGES.map((r) => (
             <button
-              key={n}
+              key={r.max}
               type="button"
-              onClick={() => { onChange(n); setOpen(false); }}
+              onClick={() => { onChange(r.max); setOpen(false); }}
               className={`block w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors ${
-                n === value ? "bg-white text-black font-semibold" : "hover:bg-white/15"
+                r.max === value ? "bg-white text-black font-semibold" : "hover:bg-white/15"
               }`}
             >
-              {n}
+              {r.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const C2C_CITIES = [
+  "London", "Manchester", "Leeds", "Birmingham", "Brighton",
+  "Bristol", "Cardiff", "Portsmouth", "Southampton", "Bournemouth", "Cambridge",
+];
+
+function CityDropdown({
+  label, value, onChange, error, lock, cities = C2C_CITIES,
+}: {
+  label: string; value: string; onChange: (v: string) => void; error?: boolean; lock: (v: boolean) => void; cities?: string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss(open, () => setOpen(false));
+  return (
+    <div ref={ref} onMouseEnter={() => lock(true)} onMouseLeave={() => lock(false)} className="relative flex flex-col gap-2">
+      <Trigger
+        label={label}
+        value={value}
+        placeholder="Select city"
+        error={error}
+        open={open}
+        onToggle={() => setOpen((o) => !o)}
+        icon={<Chevron />}
+      />
+      {open && (
+        <div className="absolute top-full left-0 z-50 mt-3 w-full rounded-2xl border border-white/25 bg-black/75 p-2 text-white shadow-[0_16px_50px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)] backdrop-blur-xl max-h-56 overflow-y-auto">
+          {cities.map((city) => (
+            <button
+              key={city}
+              type="button"
+              onClick={() => { onChange(city); setOpen(false); }}
+              className={`block w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors ${
+                city === value ? "bg-white text-black font-semibold" : "hover:bg-white/15"
+              }`}
+            >
+              {city}
             </button>
           ))}
         </div>
@@ -287,6 +343,11 @@ export default function HeroBookingPanel({
   onPassengers,
   touched,
   onSubmit,
+  timeError,
+  pickupCity = "",
+  onPickupCity,
+  dropoffCity = "",
+  onDropoffCity,
 }: {
   tab: Tab;
   onTab?: (t: Tab) => void;
@@ -302,6 +363,11 @@ export default function HeroBookingPanel({
   onPassengers: (n: number) => void;
   touched: boolean;
   onSubmit: (e: React.FormEvent) => void;
+  timeError?: string;
+  pickupCity?: string;
+  onPickupCity?: (v: string) => void;
+  dropoffCity?: string;
+  onDropoffCity?: (v: string) => void;
 }) {
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, mx: 50, my: 50, on: false });
 
@@ -370,6 +436,8 @@ export default function HeroBookingPanel({
         </div>
       )}
 
+      <p className="relative z-10 mb-4 text-lg font-bold tracking-wide text-white">{tab}</p>
+
       <form
         onSubmit={onSubmit}
         noValidate
@@ -384,7 +452,13 @@ export default function HeroBookingPanel({
                 <button
                   key={d}
                   type="button"
-                  onClick={() => onDirection(d)}
+                  onClick={() => {
+                    if (d !== direction) {
+                      onDirection(d);
+                      onValue("pickup", "");
+                      onValue("destination", "");
+                    }
+                  }}
                   className="px-4 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.12em] transition-all duration-200"
                   style={{
                     background: direction === d ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.08)",
@@ -403,45 +477,103 @@ export default function HeroBookingPanel({
           <>
             <label className="flex flex-col gap-2">
               <span className={LABEL}>{direction === "arrival" ? "Arrival Airport" : "Pickup Address"}</span>
-              <LocationInput
-                dropUp
-                value={form.pickup}
-                onChange={(v) => onValue("pickup", v)}
-                placeholder={direction === "arrival" ? "e.g. Heathrow Terminal 5" : "Street, Hotel or Address"}
-                className={`${INPUT} ${border("pickup")}`}
-              />
+              {direction === "arrival" ? (
+                <LocationInput
+                  dropUp
+                  presetOptions={AIRPORTS}
+                  value={form.pickup}
+                  onChange={(v) => onValue("pickup", v)}
+                  placeholder="e.g. Heathrow Terminal 5"
+                  className={`${INPUT} ${border("pickup")}`}
+                />
+              ) : (
+                <PlacesInput
+                  dropUp
+                  value={form.pickup}
+                  onChange={(v) => onValue("pickup", v)}
+                  placeholder="Street, Hotel or Address"
+                  className={`${INPUT} ${border("pickup")}`}
+                />
+              )}
             </label>
             <label className="flex flex-col gap-2">
               <span className={LABEL}>{direction === "arrival" ? "Drop-off Address" : "Airport & Terminal"}</span>
-              <LocationInput
-                dropUp
-                value={form.destination}
-                onChange={(v) => onValue("destination", v)}
-                placeholder={direction === "arrival" ? "Hotel, Office or Address" : "e.g. Heathrow Terminal 5"}
-                className={`${INPUT} ${border("destination")}`}
-              />
+              {direction === "arrival" ? (
+                <PlacesInput
+                  dropUp
+                  value={form.destination}
+                  onChange={(v) => onValue("destination", v)}
+                  placeholder="Hotel, Office or Address"
+                  className={`${INPUT} ${border("destination")}`}
+                />
+              ) : (
+                <LocationInput
+                  dropUp
+                  presetOptions={AIRPORTS}
+                  value={form.destination}
+                  onChange={(v) => onValue("destination", v)}
+                  placeholder="e.g. Heathrow Terminal 5"
+                  className={`${INPUT} ${border("destination")}`}
+                />
+              )}
             </label>
           </>
         ) : tab === "City to City" ? (
           <>
+            {/* Row 1 — City selection */}
+            <div className="lg:col-span-6 flex gap-5">
+              <div className="w-[30%]">
+                <CityDropdown
+                  label="Pickup City"
+                  value={pickupCity}
+                  cities={C2C_CITIES.filter((c) => c !== dropoffCity)}
+                  onChange={(v) => {
+                    onPickupCity?.(v);
+                    if (v !== "London" && dropoffCity !== "London") onDropoffCity?.("London");
+                  }}
+                  error={touched && !pickupCity}
+                  lock={lockOn}
+                />
+              </div>
+              <div className="w-[30%]">
+                <CityDropdown
+                  label="Drop-off City"
+                  value={dropoffCity}
+                  cities={C2C_CITIES.filter((c) => c !== pickupCity)}
+                  onChange={(v) => {
+                    onDropoffCity?.(v);
+                    if (v !== "London" && pickupCity !== "London") onPickupCity?.("London");
+                  }}
+                  error={touched && !dropoffCity}
+                  lock={lockOn}
+                />
+              </div>
+            </div>
+            {/* Row 2 — Exact addresses */}
             <label className="flex flex-col gap-2">
-              <span className={LABEL}>Departure City</span>
-              <LocationInput
+              <span className={LABEL}>Pickup Address{pickupCity ? ` in ${pickupCity}` : ""}</span>
+              <PlacesInput
                 dropUp
                 value={form.pickup}
                 onChange={(v) => onValue("pickup", v)}
-                placeholder="e.g. London"
-                className={`${INPUT} ${border("pickup")}`}
+                placeholder={pickupCity ? "Hotel, office or street" : "Select a city first"}
+                cityBias={pickupCity || undefined}
+                disabled={!pickupCity}
+                enforceSelection
+                className={`${INPUT} ${!pickupCity ? "opacity-40 cursor-not-allowed" : ""} ${touched && !form.pickup.trim() ? "border-red-400" : "border-white/25"}`}
               />
             </label>
             <label className="flex flex-col gap-2">
-              <span className={LABEL}>Destination City</span>
-              <LocationInput
+              <span className={LABEL}>Drop-off Address{dropoffCity ? ` in ${dropoffCity}` : ""}</span>
+              <PlacesInput
                 dropUp
                 value={form.destination}
                 onChange={(v) => onValue("destination", v)}
-                placeholder="e.g. Manchester"
-                className={`${INPUT} ${border("destination")}`}
+                placeholder={dropoffCity ? "Hotel, office or street" : "Select a city first"}
+                cityBias={dropoffCity || undefined}
+                disabled={!dropoffCity}
+                enforceSelection
+                className={`${INPUT} ${!dropoffCity ? "opacity-40 cursor-not-allowed" : ""} ${touched && !form.destination.trim() ? "border-red-400" : "border-white/25"}`}
               />
             </label>
           </>
@@ -449,7 +581,7 @@ export default function HeroBookingPanel({
           <>
             <label className="flex flex-col gap-2">
               <span className={LABEL}>Pickup Location</span>
-              <LocationInput
+              <PlacesInput
                 dropUp
                 value={form.pickup}
                 onChange={(v) => onValue("pickup", v)}
@@ -457,10 +589,22 @@ export default function HeroBookingPanel({
                 className={`${INPUT} ${border("pickup")}`}
               />
             </label>
+            {(tab === "Hourly Chauffeur" || tab === "Sightseeing Chauffeur") && (
+              <label className="flex flex-col gap-2">
+                <span className={LABEL}>Drop-off Location</span>
+                <PlacesInput
+                  dropUp
+                  value={form.destination}
+                  onChange={(v) => onValue("destination", v)}
+                  placeholder="Street, Landmark or Address"
+                  className={`${INPUT} ${touched && !form.destination.trim() ? "border-red-400" : "border-white/25"}`}
+                />
+              </label>
+            )}
             <DurationField
               lock={lockOn}
               label={tab === "Day Service" ? "Day Package" : "Hours Required"}
-              options={DURATION_OPTIONS[tab as "Day Service" | "Sightseeing Chauffeur" | "Hourly Chauffeur"]}
+              options={DURATION_OPTIONS[tab as "Day Service" | "Hourly Chauffeur" | "Sightseeing Chauffeur"]}
               value={duration}
               onChange={onDuration}
             />
@@ -468,7 +612,10 @@ export default function HeroBookingPanel({
         )}
 
         <DateField lock={lockOn} label={(tab === "Airport Transfer" || tab === "City to City") ? "Travel Date" : "Booking Date"} value={form.date} onChange={(v) => onValue("date", v)} error={touched && !form.date} />
-        <TimeField lock={lockOn} label={(tab === "Airport Transfer" || tab === "City to City") ? "Pickup Time" : "Start Time"} value={form.time} onChange={(v) => onValue("time", v)} error={touched && !form.time} />
+        <div className="flex flex-col gap-1">
+          <TimeField lock={lockOn} label={(tab === "Airport Transfer" || tab === "City to City") ? "Pickup Time" : "Start Time"} value={form.time} onChange={(v) => onValue("time", v)} error={(touched && !form.time) || !!timeError} />
+          {timeError && <span className="text-[11px] text-red-400 leading-tight">{timeError}</span>}
+        </div>
         <PassengerField lock={lockOn} value={passengers} onChange={onPassengers} />
 
         <button

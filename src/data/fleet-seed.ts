@@ -116,7 +116,7 @@ export const VEHICLES = [
     categories: ["Business Class Van", "Business Class"],
     name: "Mercedes-Benz Vito or similar",
     description: "Large group transfers in a well-appointed van — ideal for families, teams, and events.",
-    image: "/images/fleet/mercedes-vito.png",
+    image: "/images/fleet/mercedes-vito.webp",
     seats: 9,
     luggage: 8,
     rates: ratesFor("Business Van"),

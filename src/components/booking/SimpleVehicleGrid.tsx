@@ -27,7 +27,7 @@ export const SimpleVehicleGrid: React.FC<SimpleVehicleGridProps> = ({
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-[24px] font-light leading-[115%] tracking-[-0.03em] text-neutral-900 sm:text-[28px]">Select Your <span className="font-semibold">Vehicle</span></h2>
         <span className="text-xs text-zinc-500 bg-zinc-100/80 px-3 py-1 rounded-full font-medium">
-          Three vehicle classes · Illustrative estimates, not confirmed UTS fares
+          Multiple vehicle classes available
         </span>
       </div>
 
@@ -100,7 +100,7 @@ export const SimpleVehicleGrid: React.FC<SimpleVehicleGridProps> = ({
       </div>
 
       <p className="text-[11px] text-zinc-400 mt-4">
-        Indicative capacity only: Business Class and First Class up to 3 passengers, with 2 carry-on OR 2 check-in OR 1 large check-in bag. First Class Van: 6 passengers / 5 bags. Illustrative and subject to vehicle. These are not confirmed fleet specifications.
+        Indicative capacity: Business Class and First Class up to 3 passengers, with 2 carry-on OR 2 check-in OR 1 large check-in bag. First Class Van: 6 passengers / 5 bags. Subject to vehicle availability — confirm with UTS.
       </p>
     </section>
   );

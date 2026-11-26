@@ -34,7 +34,7 @@ export const AirportTransferPage: React.FC<AirportTransferPageProps> = ({
       </div>
 
       <VehicleSelector vehicles={fleet} selectedVehicleId={state.selectedVehicleId} onSelectVehicle={onSelectVehicle}
-        serviceType="airport-transfer" distanceKm={state.sampleDistanceKm} durationHours={state.durationHours} />
+        serviceType="airport-transfer" distanceKm={state.sampleDistanceKm ?? undefined} durationHours={state.durationHours} />
 
       <ShowcaseCarousel serviceType="airport-transfer" selectedVehicle={selectedVehicle} />
 
@@ -44,7 +44,7 @@ export const AirportTransferPage: React.FC<AirportTransferPageProps> = ({
         onLuggageTypeChange={(t) => onUpdateState({ luggageType: t })} serviceType="airport-transfer" />
 
       <PriceBreakdown serviceType="airport-transfer" selectedVehicle={selectedVehicle}
-        distanceKm={state.sampleDistanceKm} durationHours={state.durationHours} />
+        distanceKm={state.sampleDistanceKm ?? undefined} durationHours={state.durationHours} />
     </div>
   );
 };

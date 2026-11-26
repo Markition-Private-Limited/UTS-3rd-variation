@@ -12,6 +12,8 @@ import { BookingFlowModal } from '@/components/booking/BookingFlowModal';
 import { AirportTransferPage } from '@/components/booking/pages/AirportTransferPage';
 import { DayBookingPage } from '@/components/booking/pages/DayBookingPage';
 import { HourlyChauffeurPage } from '@/components/booking/pages/HourlyChauffeurPage';
+import { SightseeingChauffeurPage } from '@/components/booking/pages/SightseeingChauffeurPage';
+import { CityToCityPage } from '@/components/booking/pages/CityToCityPage';
 
 const STORAGE_KEY = 'uts_chauffeur_booking_data';
 
@@ -21,7 +23,7 @@ export default function BookingApp() {
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#/', '').replace('#', '');
-      if (hash === 'day-booking' || hash === 'hourly-chauffeur' || hash === 'airport-transfer') {
+      if (hash === 'day-booking' || hash === 'hourly-chauffeur' || hash === 'airport-transfer' || hash === 'sightseeing-chauffeur' || hash === 'city-to-city') {
         setCurrentService(hash as ServiceType);
       }
     };
@@ -40,7 +42,7 @@ export default function BookingApp() {
     serviceType: 'airport-transfer',
     selectedVehicleId: 'business-class',
     transferDirection: 'departure',
-    sampleDistanceKm: 28,
+    sampleDistanceKm: null,
     flightNumber: '',
     airportTerminal: 'Terminal 5 (LHR)',
     pickupAddress: 'The Langham, 1c Portland Place, London W1B 1JA',
@@ -48,11 +50,7 @@ export default function BookingApp() {
     pickupDate: '18 November 2026',
     pickupTime: '06:00',
     durationHours: 6,
-    stops: [
-      { id: 'stop-1', address: '1 Canada Square, Canary Wharf, London' },
-      { id: 'stop-2', address: 'The Ned, 27 Poultry, London EC2R 8AJ' },
-    ],
-    passengers: 2,
+    passengers: 3,
     luggageCount: 2,
     luggageType: 'carry-on',
     specialInstructions: '',
@@ -66,7 +64,12 @@ export default function BookingApp() {
       sessionStorage.removeItem(DRAFT_KEY);
       const d = JSON.parse(raw) as BookingDraft;
       const service: ServiceType | null =
-        d.service === 'day' ? 'day-booking' : d.service === 'hourly' ? 'hourly-chauffeur' : d.service === 'transfer' ? 'airport-transfer' : null;
+        d.service === 'day' ? 'day-booking'
+        : d.service === 'hourly' ? 'hourly-chauffeur'
+        : d.service === 'transfer' ? 'airport-transfer'
+        : d.service === 'sightseeing' ? 'sightseeing-chauffeur'
+        : d.service === 'city-to-city' ? 'city-to-city'
+        : null;
       if (service) {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time sync from sessionStorage on mount
         setCurrentService(service);
@@ -81,6 +84,9 @@ export default function BookingApp() {
         pickupTime: d.time || prev.pickupTime,
         passengers: d.passengers || prev.passengers,
         durationHours: d.duration || prev.durationHours,
+        routeSlug: d.routeSlug,
+        pickupCity: d.pickupCity,
+        dropoffCity: d.dropoffCity,
       }));
     } catch {
       /* storage unavailable — keep defaults */
@@ -121,8 +127,12 @@ export default function BookingApp() {
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
 
   const handleContinueToBooking = () => {
-    if (currentService !== 'airport-transfer' && bookingState.durationHours < 4) {
+    if (currentService !== 'airport-transfer' && currentService !== 'city-to-city' && bookingState.durationHours < 4) {
       showToast('Minimum booking duration of 4 hours is required.');
+      return;
+    }
+    if (currentService === 'sightseeing-chauffeur' && !bookingState.destinationAddress.trim()) {
+      showToast('Drop-off location is required for Sightseeing Chauffeur.');
       return;
     }
     setReviewModalOpen(true);
@@ -130,12 +140,21 @@ export default function BookingApp() {
 
   const short = (v: string, n = 28) => (v.length > n ? v.slice(0, n - 1).trimEnd() + '…' : v);
   const shortDate = bookingState.pickupDate.replace(/^(\d+)\s+(\w{3})\w*.*$/, '$1 $2');
-  const destinationSummary = currentService === 'airport-transfer' ? short(bookingState.destinationAddress, 20) : undefined;
+  const destinationSummary =
+    currentService === 'city-to-city'
+      ? (bookingState.dropoffCity ? short(bookingState.dropoffCity, 20) : undefined)
+      : (currentService === 'airport-transfer' || currentService === 'sightseeing-chauffeur')
+        ? short(bookingState.destinationAddress, 20)
+        : undefined;
   const dateTimeSummary =
     currentService === 'airport-transfer'
       ? `${shortDate} · ${bookingState.pickupTime} · Departure`
       : currentService === 'day-booking'
       ? `${shortDate} · ${bookingState.pickupTime} · ${bookingState.durationHours} Hours Day`
+      : currentService === 'sightseeing-chauffeur'
+      ? `${shortDate} · ${bookingState.pickupTime} · ${bookingState.durationHours} hrs Sightseeing`
+      : currentService === 'city-to-city'
+      ? `${shortDate} · ${bookingState.pickupTime} · City to City`
       : `${shortDate} · ${bookingState.pickupTime} · ${bookingState.durationHours} Hours Hourly`;
 
   return (
@@ -150,7 +169,11 @@ export default function BookingApp() {
       <BookingHeader
         currentService={currentService}
         onServiceChange={handleServiceChange}
-        pickupSummary={short(bookingState.pickupAddress, 20)}
+        pickupSummary={
+          currentService === 'city-to-city'
+            ? (bookingState.pickupCity ? short(bookingState.pickupCity, 20) : 'Update your details')
+            : short(bookingState.pickupAddress, 20)
+        }
         destinationSummary={destinationSummary}
         dateTimeSummary={dateTimeSummary}
         pickupAddress={bookingState.pickupAddress}
@@ -159,6 +182,9 @@ export default function BookingApp() {
         pickupTime={bookingState.pickupTime}
         transferDirection={bookingState.transferDirection}
         durationHours={bookingState.durationHours}
+        passengers={bookingState.passengers}
+        pickupCity={bookingState.pickupCity}
+        dropoffCity={bookingState.dropoffCity}
         onUpdateState={updateBookingState}
       />
 
@@ -196,6 +222,14 @@ export default function BookingApp() {
                 )}
                 {currentService === 'hourly-chauffeur' && (
                   <HourlyChauffeurPage state={bookingState} fleet={fleet} selectedVehicle={selectedVehicle}
+                    onSelectVehicle={handleSelectVehicle} onUpdateState={updateBookingState} />
+                )}
+                {currentService === 'sightseeing-chauffeur' && (
+                  <SightseeingChauffeurPage state={bookingState} fleet={fleet} selectedVehicle={selectedVehicle}
+                    onSelectVehicle={handleSelectVehicle} onUpdateState={updateBookingState} />
+                )}
+                {currentService === 'city-to-city' && (
+                  <CityToCityPage state={bookingState} fleet={fleet} selectedVehicle={selectedVehicle}
                     onSelectVehicle={handleSelectVehicle} onUpdateState={updateBookingState} />
                 )}
               </div>

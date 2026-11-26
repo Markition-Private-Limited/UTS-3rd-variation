@@ -173,8 +173,9 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
   }, [isOpen]);
 
   const priceCalc = calculatePrice(state.serviceType, vehicle, {
-    distanceKm: state.sampleDistanceKm,
+    distanceKm: state.sampleDistanceKm ?? undefined,
     durationHours: state.durationHours,
+    flatFare: state.flatFare,
   });
 
   const formatCard = (v: string) => v.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
@@ -216,15 +217,16 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
           serviceType: state.serviceType,
           vehicleSlug: vehicle.id,
           pickup: state.pickupAddress,
-          dropoff: state.destinationAddress?.trim() || state.pickupAddress,
+          dropoff: state.destinationAddress?.trim() || (state.serviceType !== 'sightseeing-chauffeur' ? state.pickupAddress : ''),
           date: state.pickupDate,
           time: state.pickupTime,
           flightNumber: state.flightNumber || undefined,
           tripType: state.transferDirection || undefined,
           durationHours:
-            state.serviceType === 'day-booking' || state.serviceType === 'hourly-chauffeur'
+            state.serviceType === 'day-booking' || state.serviceType === 'hourly-chauffeur' || state.serviceType === 'sightseeing-chauffeur'
               ? state.durationHours
               : undefined,
+          routeSlug: state.serviceType === 'city-to-city' ? state.routeSlug : undefined,
           passengerName: contact.name,
           passengerEmail: contact.email,
           passengerPhone: contact.phone,
@@ -426,7 +428,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
 
             <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-4 space-y-2">
               <div className="flex justify-between text-xs text-zinc-600">
-                <span>Base fare (illustrative)</span>
+                <span>Base fare</span>
                 <span className="font-semibold text-zinc-900">{priceCalc.baseFare !== null ? `£${priceCalc.baseFare.toFixed(2)}` : 'TBC'}</span>
               </div>
               <div className="flex justify-between text-xs text-zinc-600">

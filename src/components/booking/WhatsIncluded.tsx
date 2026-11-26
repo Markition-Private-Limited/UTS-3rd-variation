@@ -36,11 +36,22 @@ export const WhatsIncluded: React.FC<WhatsIncludedProps> = ({ serviceType }) => 
     { title: 'Comfortable luxury travel across London', icon: Navigation },
   ];
 
+  const cityToCityItems = [
+    { title: 'Fixed flat fare — no distance surcharges', icon: ShieldCheck },
+    { title: 'Professional licensed chauffeur', icon: UserCheck },
+    { title: 'Door-to-door intercity service', icon: Navigation },
+    { title: 'Price confirmed at booking', icon: CalendarCheck },
+    { title: 'Luggage assistance included', icon: Briefcase },
+    { title: 'Direct routing, no unnecessary stops', icon: MapPin },
+  ];
+
   const items =
     serviceType === 'airport-transfer'
       ? airportItems
       : serviceType === 'day-booking'
       ? dayBookingItems
+      : serviceType === 'city-to-city'
+      ? cityToCityItems
       : hourlyItems;
 
   return (
@@ -61,7 +72,7 @@ export const WhatsIncluded: React.FC<WhatsIncludedProps> = ({ serviceType }) => 
       </div>
       {serviceType !== 'airport-transfer' && (
         <p className="text-[11px] text-zinc-500 mt-6 bg-zinc-50 p-3 rounded-lg border border-zinc-200/60">
-          Service inclusions are illustrative and configurable, subject to UTS configuration and confirmation. No guaranteed extensions are implied.
+          Service inclusions are subject to UTS confirmation. No guaranteed extensions are implied.
         </p>
       )}
     </section>

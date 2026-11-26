@@ -82,7 +82,9 @@ export async function POST(req: NextRequest) {
   }
 
   // Location validation (hard reject — no warn-and-allow)
-  const locationCheck = validateLocationRules(serviceType, pickup, dropoff)
+  // validateLocationRules is async for Sightseeing and Fixed-Route services
+  // (real geocoding); synchronously passes for all other service types.
+  const locationCheck = await validateLocationRules(serviceType, pickup, dropoff, body.routeSlug)
   if (!locationCheck.ok) return bad(locationCheck.reason, 422)
 
   // Server-side price calculation — the only source of truth for price

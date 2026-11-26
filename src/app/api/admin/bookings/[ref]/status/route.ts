@@ -4,15 +4,18 @@ import { BookingModel } from '@/models/Booking'
 import { requireAdmin } from '@/lib/admin-auth'
 import { sendStatusUpdate } from '@/lib/email'
 
+type AdminStatus = 'Confirmed' | 'Completed' | 'Cancelled'
+
 // Allowed admin-initiated transitions (state machine guard)
-// Pending → Confirmed is handled by /pay, not here.
-// Admin can only act on a Confirmed booking.
-const ALLOWED: Record<string, ('Completed' | 'Cancelled')[]> = {
+const ALLOWED: Record<string, AdminStatus[]> = {
+  Pending:   ['Confirmed', 'Cancelled'],
   Confirmed: ['Completed', 'Cancelled'],
 }
 
+const VALID_STATUSES: AdminStatus[] = ['Confirmed', 'Completed', 'Cancelled']
+
 // PATCH /api/admin/bookings/:ref/status
-// Body: { status: 'Completed' | 'Cancelled' }
+// Body: { status: 'Confirmed' | 'Completed' | 'Cancelled' }
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ ref: string }> },
@@ -31,9 +34,9 @@ export async function PATCH(
   }
 
   const { status: newStatus } = body
-  if (newStatus !== 'Completed' && newStatus !== 'Cancelled') {
+  if (!VALID_STATUSES.includes(newStatus as AdminStatus)) {
     return NextResponse.json(
-      { error: "status must be 'Completed' or 'Cancelled'." },
+      { error: `status must be one of: ${VALID_STATUSES.join(', ')}.` },
       { status: 400 },
     )
   }
@@ -46,10 +49,10 @@ export async function PATCH(
   }
 
   const allowed = ALLOWED[booking.status] ?? []
-  if (!allowed.includes(newStatus)) {
+  if (!allowed.includes(newStatus as AdminStatus)) {
     return NextResponse.json(
       {
-        error: `Cannot transition booking from '${booking.status}' to '${newStatus}'. Only Confirmed bookings may be marked Completed or Cancelled.`,
+        error: `Cannot transition from '${booking.status}' to '${newStatus}'.`,
       },
       { status: 409 },
     )
@@ -58,17 +61,19 @@ export async function PATCH(
   booking.status = newStatus
   await booking.save()
 
-  // Fire status-update email (this is the ONLY trigger for this email type)
-  await sendStatusUpdate({
-    ref: booking.ref,
-    passengerName: booking.passengerName,
-    passengerEmail: booking.passengerEmail,
-    vehicleName: booking.vehicleName,
-    pickup: booking.pickup,
-    date: booking.date,
-    time: booking.time,
-    newStatus,
-  })
+  // Fire status-update email only for terminal statuses that have a template
+  if (newStatus === 'Completed' || newStatus === 'Cancelled') {
+    await sendStatusUpdate({
+      ref: booking.ref,
+      passengerName: booking.passengerName,
+      passengerEmail: booking.passengerEmail,
+      vehicleName: booking.vehicleName,
+      pickup: booking.pickup,
+      date: booking.date,
+      time: booking.time,
+      newStatus,
+    })
+  }
 
   return NextResponse.json({
     ref: booking.ref,
