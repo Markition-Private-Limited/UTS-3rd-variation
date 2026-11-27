@@ -2,7 +2,8 @@ import { NextRequest, NextResponse, connection } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { BookingModel } from '@/models/Booking'
 import { requireAdmin } from '@/lib/admin-auth'
-import { sendStatusUpdate } from '@/lib/email'
+import { sendBookingConfirmation, sendStatusUpdate } from '@/lib/email'
+import { refundPaymentIntent } from '@/lib/payment'
 
 type AdminStatus = 'Confirmed' | 'Completed' | 'Cancelled'
 
@@ -51,18 +52,56 @@ export async function PATCH(
   const allowed = ALLOWED[booking.status] ?? []
   if (!allowed.includes(newStatus as AdminStatus)) {
     return NextResponse.json(
-      {
-        error: `Cannot transition from '${booking.status}' to '${newStatus}'.`,
-      },
+      { error: `Cannot transition from '${booking.status}' to '${newStatus}'.` },
       { status: 409 },
     )
+  }
+
+  // Only mark Manual when no payment was captured.
+  // If payment_status is already 'Paid' (payment succeeded before admin confirmed),
+  // leave it as 'Paid' — this is a paid booking being confirmed, not a manual one.
+  if (newStatus === 'Confirmed' && booking.payment_status === 'Pending') {
+    booking.payment_status = 'Manual'
   }
 
   booking.status = newStatus
   await booking.save()
 
-  // Fire status-update email only for terminal statuses that have a template
-  if (newStatus === 'Completed' || newStatus === 'Cancelled') {
+  // Auto-refund when cancelling a booking that was actually charged via Stripe.
+  // Manual bookings (payment_status='Manual') have no charge to refund.
+  if (newStatus === 'Cancelled' && booking.payment_status === 'Paid' && booking.transaction_reference) {
+    try {
+      const refundId = await refundPaymentIntent(booking.transaction_reference)
+      booking.refund_status = 'Pending'
+      booking.refund_reference = refundId
+      await booking.save()
+    } catch (err) {
+      // Refund attempt failed — flag it on the booking so admin can act.
+      // Booking is still Cancelled; refund needs manual follow-up.
+      booking.refund_status = 'Failed'
+      await booking.save()
+      console.error('[admin-status] Stripe refund failed for booking', ref, err)
+    }
+  }
+
+  // Email triggers:
+  //   Confirmed  → passenger confirmation (same email as the payment path)
+  //   Completed  → passenger status update
+  //   Cancelled  → passenger status update
+  if (newStatus === 'Confirmed') {
+    await sendBookingConfirmation({
+      ref: booking.ref,
+      passengerName: booking.passengerName,
+      passengerEmail: booking.passengerEmail,
+      vehicleName: booking.vehicleName,
+      pickup: booking.pickup,
+      dropoff: booking.dropoff,
+      date: booking.date,
+      time: booking.time,
+      price: booking.price,
+      currency: booking.currency,
+    }, 'Admin')
+  } else if (newStatus === 'Completed' || newStatus === 'Cancelled') {
     await sendStatusUpdate({
       ref: booking.ref,
       passengerName: booking.passengerName,
@@ -72,12 +111,15 @@ export async function PATCH(
       date: booking.date,
       time: booking.time,
       newStatus,
-    })
+    }, 'Admin')
   }
 
   return NextResponse.json({
     ref: booking.ref,
     status: booking.status,
+    payment_status: booking.payment_status,
+    refund_status: booking.refund_status,
+    refund_reference: booking.refund_reference,
     updatedAt: booking.updatedAt,
   })
 }

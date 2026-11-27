@@ -1,22 +1,22 @@
 import { NextRequest, NextResponse, connection } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { BookingModel } from '@/models/Booking'
-import { processPayment } from '@/lib/payment'
-import { sendBookingConfirmation, sendAdminAlert } from '@/lib/email'
+import { verifyPaymentIntent } from '@/lib/payment'
+import { sendAdminAlert } from '@/lib/email'
 
 // POST /api/bookings/:ref/pay
 //
-// Runs the full payment adapter loop:
-//   1. Verify booking exists and is Pending
-//   2. Call processPayment (shell or real Stripe — same interface)
-//   3a. Success → set status=Confirmed, payment_status=Paid, store transaction_reference
-//       + fire confirmation + admin alert emails
-//   3b. Failure → set payment_status=Failed, return 402 with reason
+// Called after the frontend confirms a PaymentIntent via Stripe Elements.
+// Verifies the PaymentIntent server-side, then transitions the booking:
+//   success → payment_status=Paid / stores Stripe PI id / alerts admin
+//   failure → payment_status=Failed / status stays Pending / returns 402
 //
-// The booking's status is NEVER changed by the frontend — only by this route.
+// NOTE: A successful payment does NOT auto-confirm the booking.
+// Status remains Pending until an admin explicitly confirms via
+// PATCH /api/admin/bookings/:ref/status.
 
 type PayBody = {
-  cardLast4?: string
+  paymentIntentId?: string
 }
 
 export async function POST(
@@ -35,7 +35,11 @@ export async function POST(
   try {
     body = (await req.json()) as PayBody
   } catch {
-    // cardLast4 is optional metadata — not required for the shell
+    // ignore parse failure — we'll catch missing paymentIntentId below
+  }
+
+  if (!body.paymentIntentId) {
+    return NextResponse.json({ error: 'paymentIntentId is required.' }, { status: 400 })
   }
 
   await connectDB()
@@ -45,63 +49,43 @@ export async function POST(
     return NextResponse.json({ error: `Booking '${ref}' not found.` }, { status: 404 })
   }
 
-  if (booking.status === 'Confirmed') {
-    return NextResponse.json({ error: 'This booking has already been paid and confirmed.' }, { status: 409 })
+  if (booking.payment_status === 'Paid') {
+    return NextResponse.json({ error: 'This booking has already been paid.' }, { status: 409 })
   }
 
   if (booking.status === 'Cancelled') {
     return NextResponse.json({ error: 'Cancelled bookings cannot be paid.' }, { status: 409 })
   }
 
-  // ── Run payment adapter ──────────────────────────────────────────────────
-  const result = await processPayment({
-    bookingRef: booking.ref,
-    amount: Math.round(booking.price * 100), // pence
-    currency: booking.currency,
-    cardLast4: body.cardLast4 ?? '0000',
-  })
+  // Verify the PaymentIntent via the Stripe API — never trust the client alone
+  const result = await verifyPaymentIntent(body.paymentIntentId)
 
   if (!result.success) {
-    // Record the failed attempt — booking stays Pending, payment_status = Failed
     booking.payment_status = 'Failed'
     await booking.save()
     return NextResponse.json({ error: result.reason }, { status: 402 })
   }
 
   // ── Success path ─────────────────────────────────────────────────────────
-  booking.status = 'Confirmed'
+  // Status intentionally stays 'Pending' — admin must confirm explicitly.
   booking.payment_status = 'Paid'
   booking.transaction_reference = result.transactionRef
   await booking.save()
 
-  // Fire emails — both must succeed silently (never throw)
-  await Promise.all([
-    sendBookingConfirmation({
-      ref: booking.ref,
-      passengerName: booking.passengerName,
-      passengerEmail: booking.passengerEmail,
-      vehicleName: booking.vehicleName,
-      pickup: booking.pickup,
-      dropoff: booking.dropoff,
-      date: booking.date,
-      time: booking.time,
-      price: booking.price,
-      currency: booking.currency,
-    }),
-    sendAdminAlert({
-      ref: booking.ref,
-      passengerName: booking.passengerName,
-      passengerEmail: booking.passengerEmail,
-      vehicleName: booking.vehicleName,
-      serviceType: booking.serviceType,
-      pickup: booking.pickup,
-      dropoff: booking.dropoff,
-      date: booking.date,
-      time: booking.time,
-      price: booking.price,
-      currency: booking.currency,
-    }),
-  ])
+  // Alert admin that a payment has been received and is awaiting confirmation.
+  await sendAdminAlert({
+    ref: booking.ref,
+    passengerName: booking.passengerName,
+    passengerEmail: booking.passengerEmail,
+    vehicleName: booking.vehicleName,
+    serviceType: booking.serviceType,
+    pickup: booking.pickup,
+    dropoff: booking.dropoff,
+    date: booking.date,
+    time: booking.time,
+    price: booking.price,
+    currency: booking.currency,
+  })
 
   return NextResponse.json({
     ref: booking.ref,
@@ -112,5 +96,6 @@ export async function POST(
     currency: booking.currency,
     vehicleName: booking.vehicleName,
     passengerName: booking.passengerName,
+    priceBreakdown: booking.priceBreakdown,
   })
 }

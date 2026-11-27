@@ -17,6 +17,7 @@ export default function PlacesInput({
   autoFocus,
   onEnter,
   cityBias,
+  londonOnly = false,
   disabled = false,
   enforceSelection = false,
 }: {
@@ -29,6 +30,7 @@ export default function PlacesInput({
   autoFocus?: boolean;
   onEnter?: () => void;
   cityBias?: string;
+  londonOnly?: boolean;
   disabled?: boolean;
   enforceSelection?: boolean;
 }) {
@@ -59,6 +61,7 @@ export default function PlacesInput({
       try {
         const params = new URLSearchParams({ input: value.trim() });
         if (cityBias) params.set('cityBias', cityBias);
+        if (londonOnly) params.set('londonOnly', 'true');
         const res = await fetch(`/api/places/autocomplete?${params}`);
         if (!res.ok) return;
         const data = (await res.json()) as { suggestions: string[] };

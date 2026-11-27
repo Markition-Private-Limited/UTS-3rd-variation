@@ -23,6 +23,12 @@ type BookingRow = {
   createdAt: string;
 };
 
+type TaxLine = {
+  name: string;
+  percentage: number;
+  amount: number;
+};
+
 type BookingDetail = BookingRow & {
   passengerPhone: string;
   passengerCount: number;
@@ -31,13 +37,27 @@ type BookingDetail = BookingRow & {
   flightNumber: string;
   durationHours: number | null;
   transaction_reference: string;
-  priceBreakdown: Record<string, unknown>;
+  priceBreakdown: {
+    baseFare?: number;
+    taxes?: TaxLine[];
+    ratePerUnit?: number;
+    unitCount?: number;
+    unit?: string;
+    routeLabel?: string;
+  };
 };
 
 type Stats = {
   todayCount: number;
   weekCount: number;
   awaitingCount: number;
+};
+
+type TaxRow = {
+  _id: string;
+  name: string;
+  percentage: number;
+  active: boolean;
 };
 
 type EmailLogEntry = {
@@ -59,11 +79,24 @@ const STATUS_COLOR: Record<string, string> = {
   Cancelled: 'bg-red-900/30 text-red-300 border border-red-700/40',
   Paid:      'bg-emerald-900/30 text-emerald-300 border border-emerald-700/40',
   Failed:    'bg-red-900/30 text-red-300 border border-red-700/40',
+  Manual:    'bg-purple-900/30 text-purple-300 border border-purple-700/40',
+  None:      'bg-neutral-800 text-neutral-400 border border-neutral-700/40',
+};
+
+const STATUS_DOT: Record<string, string> = {
+  Pending:   'bg-amber-400',
+  Confirmed: 'bg-emerald-400',
+  Completed: 'bg-blue-400',
+  Cancelled: 'bg-red-400',
+  Paid:      'bg-emerald-400',
+  Failed:    'bg-red-400',
+  Manual:    'bg-purple-400',
 };
 
 function StatusBadge({ label }: { label: string }) {
   return (
-    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide ${STATUS_COLOR[label] ?? 'bg-neutral-800 text-neutral-400'}`}>
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wide ${STATUS_COLOR[label] ?? 'bg-neutral-800 text-neutral-400 border border-neutral-700/40'}`}>
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT[label] ?? 'bg-neutral-500'}`} />
       {label}
     </span>
   );
@@ -149,12 +182,23 @@ function BookingDetailPanel({
 
         {booking && (
           <div className="flex-1 px-6 py-5 space-y-6">
-            {/* Status row */}
-            <div className="flex items-center gap-3">
-              <StatusBadge label={booking.status} />
-              <StatusBadge label={booking.payment_status} />
+            {/* Status card */}
+            <div className="bg-neutral-800/60 border border-neutral-700/50 rounded-xl overflow-hidden">
+              <div className="grid grid-cols-2 divide-x divide-neutral-700/50">
+                <div className="px-4 py-3">
+                  <p className="text-[9px] font-bold tracking-[0.15em] uppercase text-neutral-500 mb-2">Booking</p>
+                  <StatusBadge label={booking.status} />
+                </div>
+                <div className="px-4 py-3">
+                  <p className="text-[9px] font-bold tracking-[0.15em] uppercase text-neutral-500 mb-2">Payment</p>
+                  <StatusBadge label={booking.payment_status} />
+                </div>
+              </div>
               {booking.transaction_reference && (
-                <span className="text-[10px] text-neutral-500 font-mono">{booking.transaction_reference}</span>
+                <div className="border-t border-neutral-700/50 px-4 py-2.5">
+                  <p className="text-[9px] font-bold tracking-[0.15em] uppercase text-neutral-500 mb-1">Transaction Reference</p>
+                  <p className="text-[11px] text-neutral-300 font-mono break-all">{booking.transaction_reference}</p>
+                </div>
               )}
             </div>
 
@@ -181,9 +225,17 @@ function BookingDetailPanel({
 
             {/* Pricing */}
             <Section title="Pricing">
+              {booking.priceBreakdown?.baseFare != null && (
+                <Row label="Base fare" value={fmt(booking.priceBreakdown.baseFare, booking.currency)} />
+              )}
+              {(booking.priceBreakdown?.taxes ?? []).map((t) => (
+                <Row
+                  key={t.name}
+                  label={`${t.name} (${t.percentage}%)`}
+                  value={fmt(t.amount, booking.currency)}
+                />
+              ))}
               <Row label="Total" value={fmt(booking.price, booking.currency)} />
-              <Row label="Payment" value={booking.payment_status} />
-              {booking.transaction_reference && <Row label="Txn ref" value={booking.transaction_reference} />}
             </Section>
 
             {/* Status change — Pending and Confirmed bookings */}
@@ -277,10 +329,23 @@ export function AdminDashboard() {
   const [selectedRef, setSelectedRef] = useState<string | null>(null);
   const [dbStatus, setDbStatus] = useState<'ok' | 'error' | null>(null);
 
+  // Tax config state
+  const [taxes, setTaxes] = useState<TaxRow[]>([]);
+  const [taxSectionOpen, setTaxSectionOpen] = useState(false);
+  const [taxName, setTaxName] = useState('');
+  const [taxPct, setTaxPct] = useState('');
+  const [taxAdding, setTaxAdding] = useState(false);
+  const [taxError, setTaxError] = useState('');
+
   // Filters
   const [filterDate, setFilterDate] = useState('');
   const [filterCustomer, setFilterCustomer] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [filterPaymentStatus, setFilterPaymentStatus] = useState('');
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const BOOKING_STATUSES  = ['Pending', 'Confirmed', 'Completed', 'Cancelled'] as const;
+  const PAYMENT_STATUSES  = ['Paid', 'Pending', 'Failed', 'Manual'] as const;
 
   const LIMIT = 20;
 
@@ -291,12 +356,73 @@ export function AdminDashboard() {
     } catch { /* silent */ }
   }, []);
 
-  const fetchBookings = useCallback(async (p = 1, date = filterDate, customer = filterCustomer) => {
+  const fetchTaxes = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/taxes');
+      if (res.ok) {
+        const data = await res.json();
+        setTaxes(data.taxes ?? []);
+      }
+    } catch { /* silent */ }
+  }, []);
+
+  const handleAddTax = async () => {
+    setTaxError('');
+    const name = taxName.trim();
+    const percentage = parseFloat(taxPct);
+    if (!name) { setTaxError('Name is required.'); return; }
+    if (isNaN(percentage) || percentage < 0 || percentage > 100) { setTaxError('Percentage must be 0–100.'); return; }
+    setTaxAdding(true);
+    try {
+      const res = await fetch('/api/admin/taxes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, percentage }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setTaxError(data.error ?? 'Failed to add tax.'); return; }
+      setTaxName('');
+      setTaxPct('');
+      await fetchTaxes();
+    } catch {
+      setTaxError('Network error.');
+    } finally {
+      setTaxAdding(false);
+    }
+  };
+
+  const handleToggleTax = async (id: string, active: boolean) => {
+    try {
+      const res = await fetch(`/api/admin/taxes/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ active }),
+      });
+      if (res.ok) await fetchTaxes();
+    } catch { /* silent */ }
+  };
+
+  const handleDeleteTax = async (id: string) => {
+    try {
+      const res = await fetch(`/api/admin/taxes/${id}`, { method: 'DELETE' });
+      if (res.ok) await fetchTaxes();
+    } catch { /* silent */ }
+  };
+
+  const fetchBookings = useCallback(async (
+    p = 1,
+    date = filterDate,
+    customer = filterCustomer,
+    status = filterStatus,
+    paymentStatus = filterPaymentStatus,
+  ) => {
     setLoading(true);
     try {
       const qs = new URLSearchParams({ page: String(p), limit: String(LIMIT) });
-      if (date)     qs.set('date', date);
-      if (customer) qs.set('customer', customer);
+      if (date)          qs.set('date', date);
+      if (customer)      qs.set('customer', customer);
+      if (status)        qs.set('status', status);
+      if (paymentStatus) qs.set('paymentStatus', paymentStatus);
       const res = await fetch(`/api/admin/bookings?${qs}`);
       if (res.ok) {
         const data = await res.json();
@@ -306,18 +432,18 @@ export function AdminDashboard() {
     } catch { /* silent */ } finally {
       setLoading(false);
     }
-  }, [filterDate, filterCustomer]);
+  }, [filterDate, filterCustomer, filterStatus, filterPaymentStatus]);
 
   // Initial load + DB health check
   useEffect(() => {
     fetchStats();
     fetchBookings(1);
+    fetchTaxes();
     fetch('/api/health')
       .then((r) => r.json())
       .then((d) => setDbStatus(d.db?.connected ? 'ok' : 'error'))
       .catch(() => setDbStatus('error'));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleFilterChange = (date: string, customer: string) => {
     setFilterDate(date);
@@ -325,8 +451,25 @@ export function AdminDashboard() {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
       setPage(1);
-      fetchBookings(1, date, customer);
+      fetchBookings(1, date, customer, filterStatus, filterPaymentStatus);
     }, 400);
+  };
+
+  const handleStatusFilter = (status: string, paymentStatus: string) => {
+    setFilterStatus(status);
+    setFilterPaymentStatus(paymentStatus);
+    setPage(1);
+    fetchBookings(1, filterDate, filterCustomer, status, paymentStatus);
+  };
+
+  const anyFilterActive = filterDate || filterCustomer || filterStatus || filterPaymentStatus;
+  const clearFilters = () => {
+    setFilterDate('');
+    setFilterCustomer('');
+    setFilterStatus('');
+    setFilterPaymentStatus('');
+    setPage(1);
+    fetchBookings(1, '', '', '', '');
   };
 
   const handlePageChange = (p: number) => {
@@ -375,32 +518,175 @@ export function AdminDashboard() {
           </div>
         )}
 
-        {/* Filters */}
-        <div className="flex gap-3 flex-wrap">
-          <input
-            type="date"
-            value={filterDate}
-            onChange={e => handleFilterChange(e.target.value, filterCustomer)}
-            className="bg-neutral-800 border border-neutral-700 text-white text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-neutral-500"
-          />
-          <input
-            type="text"
-            placeholder="Search by customer name…"
-            value={filterCustomer}
-            onChange={e => handleFilterChange(filterDate, e.target.value)}
-            className="bg-neutral-800 border border-neutral-700 text-white text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-neutral-500 w-56 placeholder-neutral-500"
-          />
-          {(filterDate || filterCustomer) && (
-            <button
-              onClick={() => handleFilterChange('', '')}
-              className="text-xs text-neutral-400 hover:text-white transition-colors px-2"
+        {/* Tax Configuration */}
+        <div className="border border-neutral-800 rounded-xl overflow-hidden">
+          <button
+            onClick={() => setTaxSectionOpen(o => !o)}
+            className="w-full flex items-center justify-between px-5 py-3.5 bg-neutral-900 hover:bg-neutral-800/60 transition-colors text-left"
+          >
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] font-semibold tracking-[0.18em] uppercase text-neutral-500">Tax Configuration</span>
+              {taxes.filter(t => t.active).length > 0 && (
+                <span className="text-[10px] text-amber-400 bg-amber-900/30 border border-amber-700/40 px-1.5 py-0.5 rounded-full">
+                  {taxes.filter(t => t.active).length} active
+                </span>
+              )}
+            </div>
+            <svg
+              width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
+              className={`text-neutral-500 transition-transform ${taxSectionOpen ? 'rotate-180' : ''}`}
             >
-              Clear
-            </button>
+              <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+
+          {taxSectionOpen && (
+            <div className="px-5 py-4 space-y-4 bg-neutral-900/40">
+              {/* Existing taxes */}
+              {taxes.length === 0 ? (
+                <p className="text-xs text-neutral-500">No taxes configured. Add one below.</p>
+              ) : (
+                <div className="space-y-2">
+                  {taxes.map((t) => (
+                    <div key={t._id} className="flex items-center justify-between gap-3 bg-neutral-800/60 rounded-lg px-3.5 py-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${t.active ? 'bg-emerald-400' : 'bg-neutral-600'}`} />
+                        <span className="text-xs text-neutral-100 font-medium truncate">{t.name}</span>
+                        <span className="text-xs text-neutral-400 shrink-0">{t.percentage}%</span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={() => handleToggleTax(t._id, !t.active)}
+                          className={`text-[10px] font-semibold tracking-wide px-2.5 py-1 rounded-md transition-colors ${
+                            t.active
+                              ? 'text-amber-300 bg-amber-900/30 hover:bg-amber-900/60 border border-amber-700/40'
+                              : 'text-emerald-300 bg-emerald-900/30 hover:bg-emerald-900/60 border border-emerald-700/40'
+                          }`}
+                        >
+                          {t.active ? 'Deactivate' : 'Activate'}
+                        </button>
+                        <button
+                          onClick={() => handleDeleteTax(t._id)}
+                          className="text-[10px] font-semibold tracking-wide px-2.5 py-1 rounded-md text-red-300 bg-red-900/20 hover:bg-red-900/50 border border-red-700/30 transition-colors"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Add new tax */}
+              <div className="border-t border-neutral-800 pt-4">
+                <p className="text-[10px] font-semibold tracking-[0.18em] uppercase text-neutral-500 mb-3">Add Tax</p>
+                {taxError && <p className="text-red-400 text-xs mb-2">{taxError}</p>}
+                <div className="flex gap-2 flex-wrap">
+                  <input
+                    type="text"
+                    placeholder="Name (e.g. VAT)"
+                    value={taxName}
+                    onChange={e => setTaxName(e.target.value)}
+                    className="bg-neutral-800 border border-neutral-700 text-white text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-neutral-500 w-40 placeholder-neutral-500"
+                  />
+                  <div className="relative">
+                    <input
+                      type="number"
+                      placeholder="5"
+                      min={0}
+                      max={100}
+                      step={0.1}
+                      value={taxPct}
+                      onChange={e => setTaxPct(e.target.value)}
+                      className="bg-neutral-800 border border-neutral-700 text-white text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-neutral-500 w-24 placeholder-neutral-500 pr-6"
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 text-xs pointer-events-none">%</span>
+                  </div>
+                  <button
+                    onClick={handleAddTax}
+                    disabled={taxAdding}
+                    className="px-4 py-2 rounded-lg bg-amber-700/80 hover:bg-amber-600 text-white text-xs font-semibold tracking-wide transition-colors disabled:opacity-50"
+                  >
+                    {taxAdding ? 'Adding…' : 'Add Tax'}
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
-          <span className="ml-auto text-xs text-neutral-500 self-center">
-            {total} booking{total !== 1 ? 's' : ''}
-          </span>
+        </div>
+
+        {/* Filters */}
+        <div className="space-y-3">
+          {/* Text + date row */}
+          <div className="flex gap-3 flex-wrap items-center">
+            <input
+              type="date"
+              value={filterDate}
+              onChange={e => handleFilterChange(e.target.value, filterCustomer)}
+              className="bg-neutral-800 border border-neutral-700 text-white text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-neutral-500"
+            />
+            <input
+              type="text"
+              placeholder="Search by customer name…"
+              value={filterCustomer}
+              onChange={e => handleFilterChange(filterDate, e.target.value)}
+              className="bg-neutral-800 border border-neutral-700 text-white text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-neutral-500 w-56 placeholder-neutral-500"
+            />
+            {anyFilterActive && (
+              <button
+                onClick={clearFilters}
+                className="text-xs text-neutral-400 hover:text-white transition-colors px-2"
+              >
+                Clear all
+              </button>
+            )}
+            <span className="ml-auto text-xs text-neutral-500 self-center">
+              {total} booking{total !== 1 ? 's' : ''}
+            </span>
+          </div>
+
+          {/* Status pill filters */}
+          <div className="flex flex-wrap gap-4">
+            {/* Booking status */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[9px] font-bold tracking-[0.15em] uppercase text-neutral-600 mr-1">Booking</span>
+              {BOOKING_STATUSES.map(s => (
+                <button
+                  key={s}
+                  onClick={() => handleStatusFilter(filterStatus === s ? '' : s, filterPaymentStatus)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wide transition-colors border ${
+                    filterStatus === s
+                      ? (STATUS_COLOR[s] ?? 'bg-neutral-700 text-white border-neutral-600')
+                      : 'bg-neutral-900 border-neutral-700 text-neutral-400 hover:border-neutral-500 hover:text-neutral-200'
+                  }`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${filterStatus === s ? (STATUS_DOT[s] ?? 'bg-neutral-400') : 'bg-neutral-600'}`} />
+                  {s}
+                </button>
+              ))}
+            </div>
+
+            <div className="w-px h-5 bg-neutral-800 self-center hidden sm:block" />
+
+            {/* Payment status */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[9px] font-bold tracking-[0.15em] uppercase text-neutral-600 mr-1">Payment</span>
+              {PAYMENT_STATUSES.map(s => (
+                <button
+                  key={s}
+                  onClick={() => handleStatusFilter(filterStatus, filterPaymentStatus === s ? '' : s)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wide transition-colors border ${
+                    filterPaymentStatus === s
+                      ? (STATUS_COLOR[s] ?? 'bg-neutral-700 text-white border-neutral-600')
+                      : 'bg-neutral-900 border-neutral-700 text-neutral-400 hover:border-neutral-500 hover:text-neutral-200'
+                  }`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${filterPaymentStatus === s ? (STATUS_DOT[s] ?? 'bg-neutral-400') : 'bg-neutral-600'}`} />
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         {/* Bookings table */}
@@ -408,7 +694,7 @@ export function AdminDashboard() {
           <table className="w-full text-xs">
             <thead className="bg-neutral-900 border-b border-neutral-800">
               <tr>
-                {['Reference', 'Customer', 'Journey', 'Date', 'Vehicle', 'Price', 'Status'].map(h => (
+                {['Reference', 'Customer', 'Journey', 'Date', 'Vehicle', 'Price', 'Status', 'Payment'].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-[10px] font-semibold tracking-[0.15em] uppercase text-neutral-500">{h}</th>
                 ))}
               </tr>
@@ -416,12 +702,12 @@ export function AdminDashboard() {
             <tbody className="divide-y divide-neutral-800/60">
               {loading && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-neutral-500">Loading…</td>
+                  <td colSpan={8} className="px-4 py-10 text-center text-neutral-500">Loading…</td>
                 </tr>
               )}
               {!loading && bookings.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-neutral-500">No bookings found.</td>
+                  <td colSpan={8} className="px-4 py-10 text-center text-neutral-500">No bookings found.</td>
                 </tr>
               )}
               {!loading && bookings.map(b => (
@@ -443,6 +729,7 @@ export function AdminDashboard() {
                   <td className="px-4 py-3 text-neutral-300 max-w-[140px] truncate">{b.vehicleName}</td>
                   <td className="px-4 py-3 text-neutral-100 font-semibold whitespace-nowrap">{fmt(b.price, b.currency)}</td>
                   <td className="px-4 py-3"><StatusBadge label={b.status} /></td>
+                  <td className="px-4 py-3"><StatusBadge label={b.payment_status} /></td>
                 </tr>
               ))}
             </tbody>

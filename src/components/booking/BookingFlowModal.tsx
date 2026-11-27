@@ -1,11 +1,41 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { X, ChevronRight, Lock, CheckCircle2, CreditCard, User, Calendar, ShieldCheck, Mail, ChevronDown } from 'lucide-react';
-import { FlagImage } from 'react-international-phone';
+import { loadStripe } from '@stripe/stripe-js';
+import {
+  Elements,
+  PaymentElement,
+  useStripe,
+  useElements,
+} from '@stripe/react-stripe-js';
+import { X, ChevronRight, CheckCircle2, User, ShieldCheck, Mail, ChevronDown, Search } from 'lucide-react';
+import { usePhoneInput, defaultCountries, parseCountry, FlagImage } from 'react-international-phone';
+import { normalizePhone } from '@/lib/phone';
 import { BookingState, Vehicle } from '@/types/booking';
 import { calculatePrice } from '@/data/fleet';
+
+const MONTH_MAP: Record<string, string> = {
+  January: '01', February: '02', March: '03', April: '04',
+  May: '05', June: '06', July: '07', August: '08',
+  September: '09', October: '10', November: '11', December: '12',
+}
+
+// Convert display date "27 November 2026" → "2026-11-27" for the API
+function displayDateToIso(displayDate: string): string {
+  const m = displayDate.match(/^(\d{1,2})\s+(\w+)\s+(\d{4})$/)
+  if (!m) return displayDate
+  const month = MONTH_MAP[m[2]]
+  if (!month) return displayDate
+  return `${m[3]}-${month}-${m[1].padStart(2, '0')}`
+}
+
+// Load Stripe.js once — publishable key only, never the secret
+const stripePromise = loadStripe(
+  process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ''
+)
+// A failed Stripe.js download is surfaced by the form's load timeout; this stops it being an unhandled rejection.
+stripePromise.catch(() => {})
 
 type Step = 'contact' | 'payment' | 'processing' | 'success' | 'error';
 
@@ -16,83 +46,100 @@ interface BookingFlowModalProps {
   vehicle: Vehicle;
 }
 
-const COUNTRIES = [
-  { code: 'GB', dial: '+44',  name: 'United Kingdom' },
-  { code: 'US', dial: '+1',   name: 'United States' },
-  { code: 'AE', dial: '+971', name: 'UAE' },
-  { code: 'FR', dial: '+33',  name: 'France' },
-  { code: 'DE', dial: '+49',  name: 'Germany' },
-  { code: 'CH', dial: '+41',  name: 'Switzerland' },
-  { code: 'SA', dial: '+966', name: 'Saudi Arabia' },
-  { code: 'QA', dial: '+974', name: 'Qatar' },
-  { code: 'KW', dial: '+965', name: 'Kuwait' },
-  { code: 'AU', dial: '+61',  name: 'Australia' },
-  { code: 'CA', dial: '+1',   name: 'Canada' },
-  { code: 'SG', dial: '+65',  name: 'Singapore' },
-  { code: 'IN', dial: '+91',  name: 'India' },
-  { code: 'CN', dial: '+86',  name: 'China' },
-  { code: 'JP', dial: '+81',  name: 'Japan' },
-  { code: 'RU', dial: '+7',   name: 'Russia' },
-  { code: 'IT', dial: '+39',  name: 'Italy' },
-  { code: 'ES', dial: '+34',  name: 'Spain' },
-  { code: 'NL', dial: '+31',  name: 'Netherlands' },
-  { code: 'TR', dial: '+90',  name: 'Turkey' },
-];
-
 const LABEL = 'block text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-1.5';
 const INPUT = 'w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-3 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 focus:border-zinc-900 transition-all';
 
-function PhoneInput({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
-  const [country, setCountry] = useState(COUNTRIES[0]);
+function PhoneField({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
   const [open, setOpen] = useState(false);
-  const [localNum, setLocalNum] = useState('');
-  const ref = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState('');
+  const [pos, setPos] = useState<React.CSSProperties>({});
+  const wrapRef = React.useRef<HTMLDivElement>(null);
+  const fieldRef = React.useRef<HTMLDivElement>(null);
+
+  const openPicker = () => {
+    if (open) { setOpen(false); return; }
+    const r = fieldRef.current?.getBoundingClientRect();
+    if (r) {
+      const below = window.innerHeight - r.bottom - 12;
+      const above = r.top - 12;
+      const openUp = below < 260 && above > below;
+      const maxH = Math.max(180, Math.min(340, openUp ? above : below));
+      setPos({
+        position: 'fixed',
+        left: r.left,
+        width: Math.min(r.width, 380),
+        maxHeight: maxH,
+        ...(openUp ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }),
+      });
+    }
+    setQuery('');
+    setOpen(true);
+  };
+
+  const { inputValue, handlePhoneValueChange, inputRef, country, setCountry } = usePhoneInput({
+    defaultCountry: 'gb',
+    forceDialCode: true,
+    value,
+    onChange: ({ phone }) => onChange(phone),
+  });
 
   useEffect(() => {
-    const handler = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const handler = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const handleNumChange = (num: string) => {
-    setLocalNum(num);
-    onChange(`${country.dial} ${num}`);
-  };
-
-  const handleCountrySelect = (c: typeof COUNTRIES[0]) => {
-    setCountry(c);
-    setOpen(false);
-    onChange(`${c.dial} ${localNum}`);
-  };
+  const q = query.trim().toLowerCase();
+  const countries = defaultCountries
+    .map(parseCountry)
+    .filter(c => !q || c.name.toLowerCase().includes(q) || c.dialCode.includes(q.replace('+', '')) || c.iso2 === q);
 
   return (
-    <div ref={ref}>
+    <div ref={wrapRef} className="relative">
       <label className={LABEL}>Phone Number</label>
-      <div className={`flex bg-zinc-50 border ${error ? 'border-red-300' : 'border-zinc-200'} rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-zinc-900/20 focus-within:border-zinc-900 transition-all`}>
-        {/* Flag + dial code trigger */}
-        <button type="button" onClick={() => setOpen(v => !v)}
-          className="flex items-center gap-1.5 pl-3.5 pr-2.5 py-3 border-r border-zinc-200 bg-white hover:bg-zinc-50 transition-colors shrink-0 text-sm font-medium text-zinc-700">
-          <FlagImage iso2={country.code.toLowerCase()} size={20} />
-          <span className="text-xs text-zinc-500">{country.dial}</span>
-          <ChevronDown className={`w-3 h-3 text-zinc-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+      <div ref={fieldRef} className={`flex bg-zinc-50 border ${error ? 'border-red-300' : 'border-zinc-200'} rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-zinc-900/20 focus-within:border-zinc-900 transition-all`}>
+        <button type="button" onClick={openPicker}
+          aria-label="Select country"
+          className="flex items-center gap-2 pl-3.5 pr-3 py-3 border-r border-zinc-200 bg-white hover:bg-zinc-50 transition-colors shrink-0">
+          <FlagImage iso2={country.iso2} size={22} />
+          <ChevronDown className={`w-3.5 h-3.5 text-zinc-400 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
-        {/* Number input */}
-        <input type="tel" inputMode="numeric" placeholder="7700 900000" value={localNum}
-          onChange={e => handleNumChange(e.target.value.replace(/[^\d\s\-()]/g, ''))}
-          maxLength={15}
-          className="flex-1 bg-transparent px-3 py-3 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none" />
+        <input
+          ref={inputRef}
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          value={inputValue}
+          onChange={handlePhoneValueChange}
+          placeholder="Phone number"
+          className="flex-1 min-w-0 bg-transparent px-3.5 py-3 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none"
+        />
       </div>
-
-      {/* Dropdown */}
       {open && (
-        <div className="absolute z-[60] mt-1.5 w-64 bg-white border border-zinc-200 rounded-2xl shadow-xl overflow-hidden">
-          <div className="max-h-52 overflow-y-auto py-1">
-            {COUNTRIES.map(c => (
-              <button key={c.code} type="button" onClick={() => handleCountrySelect(c)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-sm text-left hover:bg-zinc-50 transition-colors ${country.code === c.code ? 'bg-zinc-50 font-semibold' : ''}`}>
-                <FlagImage iso2={c.code.toLowerCase()} size={20} className="shrink-0" />
+        <div style={pos} className="z-[70] flex flex-col bg-white border border-zinc-200 rounded-2xl shadow-xl overflow-hidden">
+          <div className="p-2.5 border-b border-zinc-100 shrink-0">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" />
+              <input
+                autoFocus
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Search country or code"
+                className="w-full bg-zinc-50 border border-zinc-200 rounded-lg pl-9 pr-3 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
+              />
+            </div>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto py-1">
+            {countries.length === 0 && <p className="px-4 py-3 text-sm text-zinc-400">No countries found</p>}
+            {countries.map(c => (
+              <button key={c.iso2} type="button"
+                onClick={() => { setCountry(c.iso2); setOpen(false); inputRef.current?.focus(); }}
+                className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left hover:bg-zinc-50 transition-colors ${country.iso2 === c.iso2 ? 'bg-zinc-50 font-semibold' : ''}`}>
+                <FlagImage iso2={c.iso2} size={22} className="shrink-0" />
                 <span className="flex-1 text-zinc-800 truncate">{c.name}</span>
-                <span className="text-xs text-zinc-400 shrink-0">{c.dial}</span>
+                <span className="text-xs text-zinc-400 shrink-0">+{c.dialCode}</span>
               </button>
             ))}
           </div>
@@ -114,7 +161,6 @@ function ProcessingScreen() {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center py-16 px-8 gap-8 bg-zinc-950">
-      {/* Concentric ring animation */}
       <div className="relative w-24 h-24 flex items-center justify-center">
         <div className="absolute inset-0 rounded-full border border-white/5 animate-ping" style={{ animationDuration: '2s' }} />
         <div className="absolute inset-2 rounded-full border border-white/8 animate-ping" style={{ animationDuration: '1.6s', animationDelay: '0.2s' }} />
@@ -124,11 +170,9 @@ function ProcessingScreen() {
           <span className="text-sm font-bold text-white">U</span>
         </div>
       </div>
-
       <div className="text-center space-y-2">
         <p className="text-lg font-bold text-white">Processing Reservation</p>
         <p key={msgIdx} className="text-sm text-zinc-400 transition-opacity duration-300">{MSGS[msgIdx]}</p>
-        {/* Dot trail */}
         <div className="flex items-center justify-center gap-1.5 pt-1">
           {[0,1,2].map(i => (
             <div key={i} className="w-1.5 h-1.5 rounded-full bg-white/30 animate-pulse"
@@ -140,30 +184,229 @@ function ProcessingScreen() {
   );
 }
 
+// ── Inner payment form — rendered inside <Elements> so it can call useStripe ──
+
+interface PaymentFormProps {
+  onSuccess: (data: { paymentIntentId: string }) => void
+  onError: (msg: string) => void
+  onProcessing: () => void
+  onBack: () => void
+  confirmedPrice: {
+    price: number;
+    currency: string;
+    priceBreakdown?: {
+      baseFare?: number;
+      taxes?: Array<{ name: string; percentage: number; amount: number }>;
+    };
+  }
+}
+
+function StripePaymentForm({ onSuccess, onError, onProcessing, onBack, confirmedPrice }: PaymentFormProps) {
+  const priceStr = `£${confirmedPrice.price.toFixed(2)}`
+  const baseFare = confirmedPrice.priceBreakdown?.baseFare ?? null
+  const taxes = confirmedPrice.priceBreakdown?.taxes ?? []
+  const stripe = useStripe()
+  const elements = useElements()
+  const [submitting, setSubmitting] = useState(false)
+  const [stripeError, setStripeError] = useState('')
+  const [elementReady, setElementReady] = useState(false)
+  const [loadError, setLoadError] = useState('')
+
+  useEffect(() => {
+    if (elementReady) return
+    const id = setTimeout(() => {
+      setLoadError('Stripe took too long to load. Please refresh the page and try again')
+    }, 20000)
+    return () => clearTimeout(id)
+  }, [elementReady])
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!stripe || !elements) return
+    setSubmitting(true)
+    setStripeError('')
+
+    // Confirm with Stripe first — keep the form visible so errors show inline
+    const result = await stripe.confirmPayment({
+      elements,
+      redirect: 'if_required',
+    })
+
+    if (result.error) {
+      // Show the error on the form; don't navigate away
+      setStripeError(result.error.message ?? 'Payment could not be processed. Please try again.')
+      setSubmitting(false)
+      return
+    }
+
+    const piId = result.paymentIntent?.id
+    if (!piId) {
+      setStripeError('Payment confirmation failed. Please try again.')
+      setSubmitting(false)
+      return
+    }
+
+    // Stripe confirmed — hand off to outer component to create the booking
+    onProcessing()
+    onSuccess({ paymentIntentId: piId })
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+      <div className="overflow-y-auto flex-1 px-5 sm:px-7 py-5 space-y-4">
+
+        {/* Stripe PaymentElement — renders card fields, Apple Pay, etc. */}
+        <div>
+          <label className={LABEL}>Payment Details</label>
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 min-h-[120px] relative">
+            {!elementReady && !loadError && (
+              <div className="absolute inset-0 flex items-center justify-center gap-2 text-xs text-zinc-500 pointer-events-none">
+                <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
+                  <path className="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Loading secure payment form…
+              </div>
+            )}
+            {loadError && (
+              <p className="text-xs text-red-600 leading-relaxed">
+                The payment form could not be loaded ({loadError}). Check your connection, disable any ad blocker for this site, and go Back to try again.
+              </p>
+            )}
+            <PaymentElement
+              onReady={() => { setLoadError(''); setElementReady(true); }}
+              onLoadError={(e) => setLoadError(e.error?.message ?? 'unknown error')}
+              options={{
+                layout: 'tabs',
+                fields: { billingDetails: { name: 'auto' } },
+              }}
+            />
+          </div>
+        </div>
+
+        {stripeError && (
+          <div className="flex items-start gap-2.5 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5">
+            <X className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+            <p className="text-[11px] text-red-700 leading-relaxed">{stripeError}</p>
+          </div>
+        )}
+
+        <div className="flex items-start gap-2.5 bg-emerald-50 border border-emerald-100 rounded-xl px-3.5 py-2.5">
+          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+          <p className="text-[11px] text-emerald-800 leading-relaxed">256-bit SSL · Payments processed securely by Stripe</p>
+        </div>
+
+        <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-4 space-y-2">
+          <div className="flex justify-between text-xs text-zinc-600">
+            <span>Base fare</span>
+            <span className="font-semibold text-zinc-900">{baseFare !== null ? `£${baseFare.toFixed(2)}` : priceStr}</span>
+          </div>
+          {taxes.map((t) => (
+            <div key={t.name} className="flex justify-between text-xs text-zinc-600">
+              <span>{t.name} ({t.percentage}%)</span>
+              <span className="font-semibold text-zinc-900">£{t.amount.toFixed(2)}</span>
+            </div>
+          ))}
+          <div className="border-t border-zinc-200 pt-2 flex justify-between items-baseline">
+            <span className="font-bold text-sm text-zinc-950">Total</span>
+            <span className="font-black text-xl text-zinc-950">{priceStr}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="shrink-0 px-5 sm:px-7 py-4 bg-zinc-50 border-t border-zinc-100 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={submitting}
+          className="px-4 py-3 rounded-xl text-xs font-semibold text-zinc-600 border border-zinc-200 bg-white hover:bg-zinc-100 transition-colors disabled:opacity-50"
+        >
+          Back
+        </button>
+        <button
+          type="submit"
+          disabled={!stripe || !elementReady || submitting}
+          className="flex-1 py-3 rounded-xl bg-zinc-950 text-white text-sm font-bold tracking-wide hover:bg-zinc-800 active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-md disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {submitting ? 'Processing…' : `Confirm & Pay ${priceStr}`}
+          {!submitting && <ChevronRight className="w-4 h-4" />}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+// ── Main modal ─────────────────────────────────────────────────────────────
+
 export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onClose, state, vehicle }) => {
   const router = useRouter();
   const [step, setStep] = useState<Step>('contact');
 
   const [contact, setContact] = useState({ name: '', email: '', phone: '' });
-  const [payment, setPayment] = useState({ cardNumber: '', expiry: '', cvc: '', cardholder: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [bookingResult, setBookingResult] = useState<{ ref: string; price: number; currency: string; vehicleName: string } | null>(null);
+  const [bookingResult, setBookingResult] = useState<{
+    ref: string;
+    price: number;
+    currency: string;
+    vehicleName: string;
+    priceBreakdown?: {
+      baseFare?: number;
+      taxes?: Array<{ name: string; percentage: number; amount: number }>;
+    };
+  } | null>(null);
   const [apiError, setApiError] = useState('');
+  const [contactLoading, setContactLoading] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
 
-  // Reset to the contact step and clear form state whenever the modal is opened.
-  // Without this, React preserves state across open/close cycles (the component
-  // never fully unmounts when isOpen flips false → null), so a re-open after
-  // advancing to payment — or after a Fast Refresh — would resume mid-flow.
+  // clientSecret for Stripe Elements (set once prepare-payment succeeds)
+  const [clientSecret, setClientSecret] = useState('');
+
+  // All booking fields sent to prepare-payment — stored so confirm can resend them
+  const [pendingBookingData, setPendingBookingData] = useState<Record<string, unknown> | null>(null);
+
+  // Active taxes fetched once — applied to priceCalc.baseFare for the contact-step header.
+  const [previewTaxes, setPreviewTaxes] = useState<Array<{ name: string; percentage: number }>>([]);
+  useEffect(() => {
+    fetch('/api/taxes')
+      .then((r) => r.json())
+      .then((d) => setPreviewTaxes(d.taxes ?? []))
+      .catch(() => {});
+  }, []);
+
+  // Server-confirmed price stored after booking creation — authoritative source of truth
+  // for the payment step display (replaces stale client-side priceCalc).
+  const [confirmedBookingPrice, setConfirmedBookingPrice] = useState<{
+    price: number;
+    currency: string;
+    priceBreakdown?: {
+      baseFare?: number;
+      taxes?: Array<{ name: string; percentage: number; amount: number }>;
+    };
+  } | null>(null);
+
   useEffect(() => {
     if (isOpen) {
       setStep('contact');
       setContact({ name: '', email: '', phone: '' });
-      setPayment({ cardNumber: '', expiry: '', cvc: '', cardholder: '' });
       setErrors({});
       setBookingResult(null);
+      setConfirmedBookingPrice(null);
       setApiError('');
+      setClientSecret('');
+      setPendingBookingData(null);
+      setContactLoading(false);
+      setShowExitConfirm(false);
     }
   }, [isOpen]);
+
+  // Guard close attempts on contact/payment steps
+  const handleCloseRequest = useCallback(() => {
+    if (step === 'contact' || step === 'payment') {
+      setShowExitConfirm(true);
+    } else {
+      onClose();
+    }
+  }, [step, onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -178,127 +421,179 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
     flatFare: state.flatFare,
   });
 
-  const formatCard = (v: string) => v.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
-  const formatExpiry = (v: string) => {
-    const d = v.replace(/\D/g, '').slice(0, 4);
-    return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
-  };
-
   const validateContact = () => {
     const e: Record<string, string> = {};
     if (!contact.name.trim()) e.name = 'Full name is required';
     if (!contact.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) e.email = 'Valid email required';
-    if (!contact.phone.trim() || contact.phone.replace(/\D/g, '').length < 7) e.phone = 'Valid phone number required';
+    if (!normalizePhone(contact.phone)) e.phone = 'Enter a valid phone number for the selected country';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
-  const validatePayment = () => {
-    const e: Record<string, string> = {};
-    if (payment.cardNumber.replace(/\D/g, '').length < 16) e.cardNumber = 'Enter a valid 16-digit card number';
-    if (!/^\d{2}\/\d{2}$/.test(payment.expiry)) e.expiry = 'Use MM/YY format';
-    if (payment.cvc.replace(/\D/g, '').length < 3) e.cvc = '3–4 digit CVC required';
-    if (!payment.cardholder.trim()) e.cardholder = 'Cardholder name required';
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  };
-
-  const handleContactNext = () => { if (validateContact()) { setErrors({}); setStep('payment'); } };
-  const handlePaymentSubmit = async () => {
-    if (!validatePayment()) return;
+  const handleContactNext = useCallback(async () => {
+    if (!validateContact()) return;
     setErrors({});
-    setStep('processing');
+    setContactLoading(true);
+
+    const bookingFields = {
+      serviceType: state.serviceType,
+      vehicleSlug: vehicle.id,
+      pickup: state.pickupAddress,
+      dropoff: state.destinationAddress?.trim() || (state.serviceType !== 'sightseeing-chauffeur' ? state.pickupAddress : ''),
+      date: displayDateToIso(state.pickupDate),
+      time: state.pickupTime,
+      flightNumber: state.flightNumber || undefined,
+      tripType: state.transferDirection || undefined,
+      durationHours:
+        state.serviceType === 'day-booking' || state.serviceType === 'hourly-chauffeur' || state.serviceType === 'sightseeing-chauffeur'
+          ? state.durationHours
+          : undefined,
+      routeSlug: state.serviceType === 'city-to-city' ? state.routeSlug : undefined,
+      passengerName: contact.name,
+      passengerEmail: contact.email,
+      passengerPhone: contact.phone,
+      passengerCount: state.passengers,
+      luggageCount: state.luggageCount,
+      notes: state.specialInstructions || undefined,
+    };
+
     try {
-      // Step 1: Create the booking (Pending)
-      const createRes = await fetch('/api/bookings', {
+      // Validate + price-calc + create Stripe PI — no booking record written yet
+      const res = await fetch('/api/bookings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          serviceType: state.serviceType,
-          vehicleSlug: vehicle.id,
-          pickup: state.pickupAddress,
-          dropoff: state.destinationAddress?.trim() || (state.serviceType !== 'sightseeing-chauffeur' ? state.pickupAddress : ''),
-          date: state.pickupDate,
-          time: state.pickupTime,
-          flightNumber: state.flightNumber || undefined,
-          tripType: state.transferDirection || undefined,
-          durationHours:
-            state.serviceType === 'day-booking' || state.serviceType === 'hourly-chauffeur' || state.serviceType === 'sightseeing-chauffeur'
-              ? state.durationHours
-              : undefined,
-          routeSlug: state.serviceType === 'city-to-city' ? state.routeSlug : undefined,
-          passengerName: contact.name,
-          passengerEmail: contact.email,
-          passengerPhone: contact.phone,
-          passengerCount: state.passengers,
-          luggageCount: state.luggageCount,
-          notes: state.specialInstructions || undefined,
-        }),
+        body: JSON.stringify(bookingFields),
       });
-      const createData = await createRes.json();
-      if (!createRes.ok) {
-        setApiError(createData.error ?? 'Booking could not be created. Please try again.');
+      const data = await res.json();
+      if (!res.ok) {
+        setApiError(data.error ?? 'Could not initialise payment. Please try again.');
+        setContactLoading(false);
         setStep('error');
         return;
       }
 
-      // Step 2: Process payment — server verifies and transitions to Confirmed/Paid
-      const payRes = await fetch(`/api/bookings/${createData.ref}/pay`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          cardLast4: payment.cardNumber.replace(/\s/g, '').slice(-4),
-        }),
+      setPendingBookingData(bookingFields);
+      setClientSecret(data.clientSecret);
+      setConfirmedBookingPrice({
+        price: data.price,
+        currency: data.currency,
+        priceBreakdown: data.priceBreakdown,
       });
-      const payData = await payRes.json();
-      if (!payRes.ok) {
-        setApiError(payData.error ?? 'Payment could not be processed. Please try again.');
-        setStep('error');
-        return;
-      }
-
-      setBookingResult(payData);
-      setStep('success');
+      setContactLoading(false);
+      setStep('payment');
     } catch {
       setApiError('A network error occurred. Please check your connection and try again.');
+      setContactLoading(false);
       setStep('error');
     }
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contact, state, vehicle]);
+
+  // Called after Stripe payment succeeds client-side — creates the booking record
+  const handlePaymentSuccess = useCallback(async ({ paymentIntentId }: { paymentIntentId: string }) => {
+    if (!pendingBookingData) {
+      setApiError('Booking data missing. Please start over.');
+      setStep('error');
+      return;
+    }
+    try {
+      const res = await fetch('/api/bookings/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentIntentId, ...pendingBookingData }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setApiError(data.error ?? 'Booking could not be confirmed. Please contact us quoting your payment reference.');
+        setStep('error');
+        return;
+      }
+      setBookingResult(data);
+      setStep('success');
+    } catch {
+      setApiError('A network error occurred. Your payment was taken — please contact us to confirm your booking.');
+      setStep('error');
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingBookingData]);
 
   if (!isOpen) return null;
 
   const short = (v: string, n = 28) => v.length > n ? v.slice(0, n - 1) + '…' : v;
-  const totalStr = priceCalc.total !== null ? `£${priceCalc.total.toFixed(2)}` : 'TBC';
 
-  const isProcessingOrSuccess = step === 'processing' || step === 'success' || step === 'error';
+  // Tax-aware display total for the contact step — applies active taxes to the
+  // client-side base fare so the header matches the price breakdown on the page.
+  const previewBase = priceCalc.baseFare;
+  const previewTotal = previewBase != null
+    ? Math.round(
+        (previewBase + previewTaxes.reduce((s, t) => s + Math.round(previewBase * t.percentage / 100 * 100) / 100, 0))
+        * 100,
+      ) / 100
+    : priceCalc.total;
+
+  // Use the server-confirmed price once available; fall back to tax-adjusted client estimate.
+  const totalStr = confirmedBookingPrice
+    ? `£${confirmedBookingPrice.price.toFixed(2)}`
+    : previewTotal !== null ? `£${previewTotal.toFixed(2)}` : 'TBC';
+
+  const isProcessingOrDone = step === 'processing' || step === 'success' || step === 'error';
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/70 backdrop-blur-sm"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) handleCloseRequest(); }}
     >
-      <div className={`bg-white w-full sm:rounded-3xl shadow-2xl overflow-hidden border border-zinc-100 flex flex-col
-        ${isProcessingOrSuccess ? 'sm:max-w-[400px]' : 'sm:max-w-[540px]'}
-        ${step === 'processing' ? 'rounded-t-3xl sm:rounded-3xl' : 'rounded-t-3xl sm:rounded-3xl'}
-        max-h-[96vh] sm:max-h-[90vh]`}>
+      <div className={`relative bg-white w-full sm:rounded-3xl shadow-2xl overflow-hidden border border-zinc-100 flex flex-col
+        ${isProcessingOrDone ? 'sm:max-w-[400px]' : 'sm:max-w-[540px]'}
+        rounded-t-3xl sm:rounded-3xl max-h-[96vh] sm:max-h-[90vh]`}>
+
+        {/* ── Exit confirmation overlay ── */}
+        {showExitConfirm && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/60 backdrop-blur-sm rounded-t-3xl sm:rounded-3xl">
+            <div className="bg-white rounded-2xl shadow-2xl mx-6 p-6 flex flex-col gap-4 max-w-xs w-full border border-zinc-100">
+              <div className="text-center space-y-1.5">
+                <div className="w-11 h-11 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center mx-auto mb-3">
+                  <X className="w-5 h-5 text-amber-500" />
+                </div>
+                <p className="text-base font-bold text-zinc-950">Leave booking?</p>
+                <p className="text-sm text-zinc-500 leading-relaxed">
+                  Your details will be lost and you&apos;ll need to start over.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                <button
+                  onClick={() => { setShowExitConfirm(false); onClose(); }}
+                  className="w-full py-3 rounded-xl bg-zinc-950 text-white text-sm font-bold hover:bg-zinc-800 transition-colors"
+                >
+                  Yes, leave
+                </button>
+                <button
+                  onClick={() => setShowExitConfirm(false)}
+                  className="w-full py-3 rounded-xl border border-zinc-200 bg-white text-sm font-semibold text-zinc-700 hover:bg-zinc-50 transition-colors"
+                >
+                  Continue booking
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── Dark header (contact + payment only) ── */}
-        {!isProcessingOrSuccess && (
+        {!isProcessingOrDone && (
           <div className="bg-zinc-950 px-5 sm:px-7 pt-5 sm:pt-6 pb-5 shrink-0">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-sm font-bold text-white shrink-0">U</div>
                 <div>
                   <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-bold block">United Travel Services</span>
-                  <span className="text-sm font-bold text-white leading-none">{step === 'contact' ? 'Contact Details' : 'Payment Details'}</span>
+                  <span className="text-sm font-bold text-white leading-none">{step === 'contact' ? 'Contact Details' : 'Secure Payment'}</span>
                 </div>
               </div>
-              <button onClick={onClose} className="text-zinc-500 hover:text-white transition-colors p-1.5 rounded-xl hover:bg-white/10 shrink-0 ml-2">
+              <button onClick={handleCloseRequest} className="text-zinc-500 hover:text-white transition-colors p-1.5 rounded-xl hover:bg-white/10 shrink-0 ml-2">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Step progress */}
             <div className="flex items-center gap-2 mb-4">
               {(['contact', 'payment'] as const).map((s, i) => {
                 const done = step === 'payment' && s === 'contact';
@@ -319,7 +614,6 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
               })}
             </div>
 
-            {/* Journey summary pill */}
             <div className="bg-white/5 border border-white/10 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <span className="text-[9px] uppercase tracking-wider text-zinc-500 font-bold block mb-0.5">Your Journey</span>
@@ -327,7 +621,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
                 <span className="text-[10px] text-zinc-400">{state.pickupDate} · {state.pickupTime}</span>
               </div>
               <div className="text-right shrink-0 pl-2 border-l border-white/10">
-                <span className="text-[9px] uppercase tracking-wider text-zinc-500 font-bold block mb-0.5">Est. Total</span>
+                <span className="text-[9px] uppercase tracking-wider text-zinc-500 font-bold block mb-0.5">Total</span>
                 <span className="text-lg font-black text-white leading-none">{totalStr}</span>
               </div>
             </div>
@@ -360,7 +654,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
             </div>
 
             <div className="relative">
-              <PhoneInput
+              <PhoneField
                 value={contact.phone}
                 onChange={v => setContact(c => ({ ...c, phone: v }))}
                 error={errors.phone}
@@ -373,73 +667,34 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
           </div>
         )}
 
-        {/* ── Payment step ── */}
-        {step === 'payment' && (
-          <div className="overflow-y-auto flex-1 px-5 sm:px-7 py-5 space-y-4">
-            <div>
-              <label className={LABEL}>Card Number</label>
-              <div className="relative">
-                <CreditCard className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" />
-                <input className={`${INPUT} pl-10 font-mono tracking-wider ${errors.cardNumber ? 'border-red-300' : ''}`}
-                  placeholder="0000 0000 0000 0000" value={payment.cardNumber} inputMode="numeric"
-                  onChange={e => setPayment(p => ({ ...p, cardNumber: formatCard(e.target.value) }))} />
-              </div>
-              {errors.cardNumber && <p className="text-xs text-red-500 mt-1">{errors.cardNumber}</p>}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className={LABEL}>Expiry</label>
-                <div className="relative">
-                  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" />
-                  <input className={`${INPUT} pl-9 font-mono ${errors.expiry ? 'border-red-300' : ''}`}
-                    placeholder="MM/YY" inputMode="numeric" value={payment.expiry}
-                    onChange={e => setPayment(p => ({ ...p, expiry: formatExpiry(e.target.value) }))} />
-                </div>
-                {errors.expiry && <p className="text-xs text-red-500 mt-1">{errors.expiry}</p>}
-              </div>
-              <div>
-                <label className={LABEL}>CVC</label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" />
-                  <input className={`${INPUT} pl-9 font-mono ${errors.cvc ? 'border-red-300' : ''}`}
-                    placeholder="123" inputMode="numeric" maxLength={4} value={payment.cvc}
-                    onChange={e => setPayment(p => ({ ...p, cvc: e.target.value.replace(/\D/g, '').slice(0, 4) }))} />
-                </div>
-                {errors.cvc && <p className="text-xs text-red-500 mt-1">{errors.cvc}</p>}
-              </div>
-            </div>
-
-            <div>
-              <label className={LABEL}>Cardholder Name</label>
-              <div className="relative">
-                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" />
-                <input className={`${INPUT} pl-10 ${errors.cardholder ? 'border-red-300' : ''}`}
-                  placeholder="As it appears on your card" value={payment.cardholder}
-                  onChange={e => setPayment(p => ({ ...p, cardholder: e.target.value }))} />
-              </div>
-              {errors.cardholder && <p className="text-xs text-red-500 mt-1">{errors.cardholder}</p>}
-            </div>
-
-            <div className="flex items-start gap-2.5 bg-emerald-50 border border-emerald-100 rounded-xl px-3.5 py-2.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <p className="text-[11px] text-emerald-800 leading-relaxed">256-bit SSL encryption · Prototype only — no charge will be made</p>
-            </div>
-
-            <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-4 space-y-2">
-              <div className="flex justify-between text-xs text-zinc-600">
-                <span>Base fare</span>
-                <span className="font-semibold text-zinc-900">{priceCalc.baseFare !== null ? `£${priceCalc.baseFare.toFixed(2)}` : 'TBC'}</span>
-              </div>
-              <div className="flex justify-between text-xs text-zinc-600">
-                <span>Booking fee</span>
-                <span className="font-semibold text-zinc-900">£{priceCalc.bookingFee.toFixed(2)}</span>
-              </div>
-              <div className="border-t border-zinc-200 pt-2 flex justify-between items-baseline">
-                <span className="font-bold text-sm text-zinc-950">Total</span>
-                <span className="font-black text-xl text-zinc-950">{totalStr}</span>
-              </div>
-            </div>
+        {/* ── Payment step — Stripe Elements ── */}
+        {step === 'payment' && clientSecret && (
+          <div className="flex-1 min-h-0 flex flex-col [&>div]:flex-1 [&>div]:min-h-0 [&>div]:flex [&>div]:flex-col">
+          <Elements
+            stripe={stripePromise}
+            options={{
+              clientSecret,
+              appearance: {
+                theme: 'stripe',
+                variables: {
+                  colorPrimary: '#09090b',
+                  colorBackground: '#fafafa',
+                  colorText: '#09090b',
+                  colorDanger: '#ef4444',
+                  fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+                  borderRadius: '12px',
+                },
+              },
+            }}
+          >
+            <StripePaymentForm
+              confirmedPrice={confirmedBookingPrice ?? { price: priceCalc.total ?? 0, currency: 'GBP' }}
+              onProcessing={() => setStep('processing')}
+              onSuccess={handlePaymentSuccess}
+              onError={(msg) => { setApiError(msg); setStep('error'); }}
+              onBack={() => setStep('contact')}
+            />
+          </Elements>
           </div>
         )}
 
@@ -468,9 +723,30 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
                 <span className="text-[9px] uppercase tracking-wider font-bold text-zinc-400 block mb-1">Booking Reference</span>
                 <span className="text-base font-black text-zinc-950 font-mono tracking-wide">{bookingResult?.ref}</span>
               </div>
-              <div className="text-center pb-3 border-b border-zinc-100">
-                <span className="text-[9px] uppercase tracking-wider font-bold text-zinc-400 block mb-1">Confirmed Price</span>
-                <span className="text-xl font-black text-zinc-950">£{bookingResult?.price.toFixed(2)}</span>
+              <div className="pb-3 border-b border-zinc-100">
+                {bookingResult?.priceBreakdown?.baseFare != null && (bookingResult.priceBreakdown.taxes ?? []).length > 0 ? (
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs text-zinc-500">
+                      <span>Base fare</span>
+                      <span>£{bookingResult.priceBreakdown.baseFare.toFixed(2)}</span>
+                    </div>
+                    {(bookingResult.priceBreakdown.taxes ?? []).map((t) => (
+                      <div key={t.name} className="flex justify-between text-xs text-zinc-500">
+                        <span>{t.name} ({t.percentage}%)</span>
+                        <span>£{t.amount.toFixed(2)}</span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between pt-1.5 border-t border-zinc-200">
+                      <span className="text-[9px] uppercase tracking-wider font-bold text-zinc-400">Total</span>
+                      <span className="text-xl font-black text-zinc-950">£{bookingResult.price.toFixed(2)}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-center">
+                    <span className="text-[9px] uppercase tracking-wider font-bold text-zinc-400 block mb-1">Confirmed Price</span>
+                    <span className="text-xl font-black text-zinc-950">£{bookingResult?.price.toFixed(2)}</span>
+                  </div>
+                )}
               </div>
               <div className="text-left space-y-2.5">
                 <div className="flex items-start gap-2.5">
@@ -508,7 +784,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
               <p className="text-sm text-zinc-500 max-w-xs leading-relaxed">{apiError}</p>
             </div>
             <button
-              onClick={() => { setApiError(''); setStep('payment'); }}
+              onClick={() => { setApiError(''); setStep(clientSecret ? 'payment' : 'contact'); }}
               className="w-full py-3.5 rounded-2xl bg-zinc-950 text-white text-sm font-bold tracking-wide hover:bg-zinc-800 transition-colors shadow-lg"
             >
               Try Again
@@ -516,22 +792,30 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
           </div>
         )}
 
-        {/* ── Footer CTAs ── */}
-        {(step === 'contact' || step === 'payment') && (
+        {/* ── Contact footer CTA ── */}
+        {step === 'contact' && (
           <div className="shrink-0 px-5 sm:px-7 py-4 bg-zinc-50 border-t border-zinc-100 flex items-center gap-3">
-            {step === 'payment' && (
-              <button onClick={() => { setErrors({}); setStep('contact'); }}
-                className="px-4 py-3 rounded-xl text-xs font-semibold text-zinc-600 border border-zinc-200 bg-white hover:bg-zinc-100 transition-colors">
-                Back
-              </button>
-            )}
-            <button onClick={step === 'contact' ? handleContactNext : handlePaymentSubmit}
-              className="flex-1 py-3 rounded-xl bg-zinc-950 text-white text-sm font-bold tracking-wide hover:bg-zinc-800 active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-md">
-              {step === 'contact' ? 'Continue to Payment' : `Confirm & Pay ${totalStr}`}
-              <ChevronRight className="w-4 h-4" />
+            <button onClick={handleContactNext} disabled={contactLoading}
+              className="flex-1 py-3 rounded-xl bg-zinc-950 text-white text-sm font-bold tracking-wide hover:bg-zinc-800 active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-md disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100">
+              {contactLoading ? (
+                <>
+                  <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
+                    <path className="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Setting up payment…
+                </>
+              ) : (
+                <>
+                  Continue to Payment
+                  <ChevronRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </div>
         )}
+
+        {/* Payment footer (Back + Pay) is rendered inside StripePaymentForm */}
 
       </div>
     </div>

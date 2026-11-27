@@ -344,6 +344,7 @@ export default function HeroBookingPanel({
   touched,
   onSubmit,
   timeError,
+  locationError,
   pickupCity = "",
   onPickupCity,
   dropoffCity = "",
@@ -364,6 +365,7 @@ export default function HeroBookingPanel({
   touched: boolean;
   onSubmit: (e: React.FormEvent) => void;
   timeError?: string;
+  locationError?: string;
   pickupCity?: string;
   onPickupCity?: (v: string) => void;
   dropoffCity?: string;
@@ -585,7 +587,9 @@ export default function HeroBookingPanel({
                 dropUp
                 value={form.pickup}
                 onChange={(v) => onValue("pickup", v)}
-                placeholder="Street, Hotel or Address"
+                placeholder={tab === "Sightseeing Chauffeur" ? "London address or landmark" : "Street, Hotel or Address"}
+                londonOnly={tab === "Sightseeing Chauffeur"}
+                enforceSelection={tab === "Sightseeing Chauffeur"}
                 className={`${INPUT} ${border("pickup")}`}
               />
             </label>
@@ -596,9 +600,14 @@ export default function HeroBookingPanel({
                   dropUp
                   value={form.destination}
                   onChange={(v) => onValue("destination", v)}
-                  placeholder="Street, Landmark or Address"
-                  className={`${INPUT} ${touched && !form.destination.trim() ? "border-red-400" : "border-white/25"}`}
+                  placeholder={tab === "Sightseeing Chauffeur" ? "London address or landmark" : "Street, Landmark or Address"}
+                  londonOnly={tab === "Sightseeing Chauffeur"}
+                  enforceSelection={tab === "Sightseeing Chauffeur"}
+                  className={`${INPUT} ${(touched && !form.destination.trim()) || (!!locationError && tab === "Sightseeing Chauffeur") ? "border-red-400" : "border-white/25"}`}
                 />
+                {locationError && tab === "Sightseeing Chauffeur" && (
+                  <span className="text-[11px] text-red-400 leading-tight">{locationError}</span>
+                )}
               </label>
             )}
             <DurationField

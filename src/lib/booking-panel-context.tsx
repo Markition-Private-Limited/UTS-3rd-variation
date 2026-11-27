@@ -47,6 +47,7 @@ type BookingPanelCtx = {
   _touched: boolean;
   _handleSubmit: (e: React.FormEvent) => void;
   _timeErr: string;
+  _locErr: string;
   _pickupCity: string;
   _setPickupCity: (v: string) => void;
   _dropoffCity: string;
@@ -72,6 +73,7 @@ const BookingPanelContext = createContext<BookingPanelCtx>({
   _touched: false,
   _handleSubmit: () => {},
   _timeErr: "",
+  _locErr: "",
   _pickupCity: "",
   _setPickupCity: () => {},
   _dropoffCity: "",
@@ -95,6 +97,7 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
   const [passengers, setPassengers] = useState(3);
   const [duration, setDuration] = useState(8);
   const [timeErr, setTimeErr] = useState("");
+  const [locErr, setLocErr] = useState("");
   const [pickupCity, setPickupCity] = useState("");
   const [dropoffCity, setDropoffCity] = useState("");
 
@@ -105,6 +108,7 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
     setDuration(getDefaultDuration(nextTab));
     setTouched(false);
     setTimeErr("");
+    setLocErr("");
     setForm(EMPTY_FORM);
     setPassengers(3);
     setPickupCity("");
@@ -170,6 +174,13 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
       : ["pickup", "date", "time"];
     if (required.some((k) => !form[k].trim())) return;
 
+    if (tab === "Sightseeing Chauffeur" &&
+        form.pickup.trim().toLowerCase() === form.destination.trim().toLowerCase()) {
+      setLocErr("Pickup and drop-off locations must be different.");
+      return;
+    }
+    setLocErr("");
+
     if (form.date && form.time) {
       const booking = new Date(`${form.date}T${form.time}:00`);
       const minAllowed = new Date(Date.now() + 2 * 60 * 60 * 1000);
@@ -217,13 +228,14 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
         _duration: duration,
         _setDuration: setDuration,
         _form: form,
-        _onField: (key) => (e) => { setForm((f) => ({ ...f, [key]: e.target.value })); setTimeErr(""); },
-        _onValue: (k, v) => { setForm((f) => ({ ...f, [k]: v })); setTimeErr(""); },
+        _onField: (key) => (e) => { setForm((f) => ({ ...f, [key]: e.target.value })); setTimeErr(""); setLocErr(""); },
+        _onValue: (k, v) => { setForm((f) => ({ ...f, [k]: v })); setTimeErr(""); if (k === "pickup" || k === "destination") setLocErr(""); },
         _passengers: passengers,
         _setPassengers: setPassengers,
         _touched: touched,
         _handleSubmit: handleSubmit,
         _timeErr: timeErr,
+        _locErr: locErr,
         _pickupCity: pickupCity,
         _setPickupCity: setPickupCity,
         _dropoffCity: dropoffCity,
@@ -254,6 +266,7 @@ export function BookingPanelOverlay() {
     _touched,
     _handleSubmit,
     _timeErr,
+    _locErr,
     _pickupCity,
     _setPickupCity,
     _dropoffCity,
@@ -327,6 +340,7 @@ export function BookingPanelOverlay() {
               touched={_touched}
               onSubmit={_handleSubmit}
               timeError={_timeErr}
+              locationError={_locErr}
               pickupCity={_pickupCity}
               onPickupCity={_setPickupCity}
               dropoffCity={_dropoffCity}

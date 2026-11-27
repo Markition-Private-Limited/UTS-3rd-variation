@@ -1,38 +1,49 @@
 import 'server-only'
-
-// Shell payment adapter — shaped like a real Stripe integration so the
-// caller never needs to change when real credentials are provisioned.
-//
-// Real Stripe flow:
-//   1. Server creates a PaymentIntent → returns clientSecret
-//   2. Frontend uses Stripe.js to confirm with card details
-//   3. Server verifies the PaymentIntent status server-side
-//
-// Shell flow:
-//   Steps 1 + 2 are collapsed into this single server-side call.
-//   Set PAYMENT_SIMULATE_FAILURE=true in .env.local to force the failure path.
+import { getStripe } from '@/lib/stripe'
 
 export type PaymentResult =
   | { success: true; transactionRef: string }
   | { success: false; reason: string }
 
-export async function processPayment(params: {
-  bookingRef: string
-  amount: number      // pence / minor currency unit (future-proofing)
-  currency: string
-  cardLast4: string
-}): Promise<PaymentResult> {
-  const simulateFailure = process.env.PAYMENT_SIMULATE_FAILURE === 'true'
+// Create a Stripe PaymentIntent and return its clientSecret to the frontend.
+// The frontend confirms via Stripe Elements; the server then verifies via
+// verifyPaymentIntent before marking the booking Confirmed.
+export async function createPaymentIntent(params: {
+  bookingRef?: string // optional — not set before booking record exists
+  amount: number      // pence (integer)
+  currency: string    // 'GBP'
+}): Promise<{ clientSecret: string; paymentIntentId: string }> {
+  const stripe = getStripe()
+  const pi = await stripe.paymentIntents.create({
+    amount: params.amount,
+    currency: params.currency.toLowerCase(),
+    metadata: params.bookingRef ? { bookingRef: params.bookingRef } : {},
+    automatic_payment_methods: { enabled: true },
+  })
+  if (!pi.client_secret) throw new Error('Stripe did not return a client_secret')
+  return { clientSecret: pi.client_secret, paymentIntentId: pi.id }
+}
 
-  if (simulateFailure) {
-    return {
-      success: false,
-      reason: 'Your card was declined. Please check your details and try again.',
-    }
+// Server-side verification: retrieve the PaymentIntent and check its status.
+// Called after the frontend confirms — before we ever mutate the booking.
+export async function verifyPaymentIntent(paymentIntentId: string): Promise<PaymentResult> {
+  const stripe = getStripe()
+  const pi = await stripe.paymentIntents.retrieve(paymentIntentId)
+
+  if (pi.status === 'succeeded') {
+    return { success: true, transactionRef: pi.id }
   }
 
-  // Shell: generate a mock transaction reference in the shape a real Stripe
-  // PaymentIntent ID would take (pi_xxx), so the field format is consistent.
-  const transactionRef = `pi_shell_${params.bookingRef}_${Date.now()}`
-  return { success: true, transactionRef }
+  const reason =
+    pi.last_payment_error?.message ??
+    'Payment could not be verified. Please try again.'
+  return { success: false, reason }
+}
+
+// Issue a full refund for a given PaymentIntent.
+// Returns the Stripe Refund id on success, throws on failure.
+export async function refundPaymentIntent(paymentIntentId: string): Promise<string> {
+  const stripe = getStripe()
+  const refund = await stripe.refunds.create({ payment_intent: paymentIntentId })
+  return refund.id
 }

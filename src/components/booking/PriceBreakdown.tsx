@@ -1,9 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Info } from 'lucide-react';
 import { Vehicle, ServiceType } from '@/types/booking';
 import { calculatePrice } from '@/data/fleet';
+
+type ActiveTax = { name: string; percentage: number };
 
 interface PriceBreakdownProps {
   serviceType: ServiceType;
@@ -21,6 +23,26 @@ export const PriceBreakdown: React.FC<PriceBreakdownProps> = ({
   flatFare,
 }) => {
   const calculation = calculatePrice(serviceType, selectedVehicle, { distanceKm, durationHours, flatFare });
+
+  const [activeTaxes, setActiveTaxes] = useState<ActiveTax[]>([]);
+
+  useEffect(() => {
+    fetch('/api/taxes')
+      .then((r) => r.json())
+      .then((d) => setActiveTaxes(d.taxes ?? []))
+      .catch(() => { /* silent — no taxes shown on error */ });
+  }, []);
+
+  const baseFare = calculation.baseFare;
+  const taxLines = baseFare != null
+    ? activeTaxes.map((t) => ({
+        name: t.name,
+        percentage: t.percentage,
+        amount: Math.round(baseFare * t.percentage / 100 * 100) / 100,
+      }))
+    : [];
+  const taxTotal = taxLines.reduce((s, t) => s + t.amount, 0);
+  const grandTotal = baseFare != null ? Math.round((baseFare + taxTotal) * 100) / 100 : calculation.total;
 
   return (
     <section className="mb-14 border-t border-zinc-200/80 pt-10">
@@ -40,16 +62,16 @@ export const PriceBreakdown: React.FC<PriceBreakdownProps> = ({
                 {calculation.baseFare !== null ? `£${calculation.baseFare.toFixed(2)}` : 'To be confirmed'}
               </span>
             </div>
-
-            <div className="py-3 flex items-center justify-between text-sm">
-              <span className="text-zinc-600 font-normal">Booking & administration fee</span>
-              <span className="text-zinc-400 font-normal italic">Not configured (omitted per UTS schedule)</span>
-            </div>
-
+            {taxLines.map((t) => (
+              <div key={t.name} className="py-3 flex items-center justify-between text-sm">
+                <span className="text-zinc-500 font-normal">{t.name} ({t.percentage}%)</span>
+                <span className="font-semibold text-zinc-700">£{t.amount.toFixed(2)}</span>
+              </div>
+            ))}
             <div className="pt-4 pb-1 flex items-baseline justify-between">
-              <span className="text-base font-bold text-zinc-950">Estimated total</span>
+              <span className="text-base font-bold text-zinc-950">Total</span>
               <span className="text-xl sm:text-2xl font-extrabold tracking-tight text-zinc-950">
-                {calculation.total !== null ? `£${calculation.total.toFixed(2)}` : 'Price to be confirmed'}
+                {grandTotal !== null ? `£${grandTotal.toFixed(2)}` : 'Price to be confirmed'}
               </span>
             </div>
           </>
@@ -60,17 +82,19 @@ export const PriceBreakdown: React.FC<PriceBreakdownProps> = ({
             <div className="py-3 flex items-center justify-between text-sm">
               <span className="text-zinc-600 font-normal">Fixed intercity flat fare · {selectedVehicle.name}</span>
               <span className="font-semibold text-zinc-900">
-                {calculation.total !== null ? `£${calculation.total.toFixed(2)}` : 'To be confirmed'}
+                {calculation.baseFare !== null ? `£${calculation.baseFare.toFixed(2)}` : 'To be confirmed'}
               </span>
             </div>
-            <div className="py-3 flex items-center justify-between text-sm">
-              <span className="text-zinc-600 font-normal">Congestion / distance surcharges</span>
-              <span className="font-semibold text-zinc-900">£0.00 — none</span>
-            </div>
+            {taxLines.map((t) => (
+              <div key={t.name} className="py-3 flex items-center justify-between text-sm">
+                <span className="text-zinc-500 font-normal">{t.name} ({t.percentage}%)</span>
+                <span className="font-semibold text-zinc-700">£{t.amount.toFixed(2)}</span>
+              </div>
+            ))}
             <div className="pt-4 pb-1 flex items-baseline justify-between">
               <span className="text-base font-bold text-zinc-950">Total · Fixed fare</span>
               <span className="text-xl sm:text-2xl font-extrabold tracking-tight text-zinc-950">
-                {calculation.total !== null ? `£${calculation.total.toFixed(2)}` : 'Price to be confirmed'}
+                {grandTotal !== null ? `£${grandTotal.toFixed(2)}` : 'Price to be confirmed'}
               </span>
             </div>
           </>
@@ -86,26 +110,16 @@ export const PriceBreakdown: React.FC<PriceBreakdownProps> = ({
                 {calculation.baseFare !== null ? `£${calculation.baseFare.toFixed(2)}` : 'To be confirmed'}
               </span>
             </div>
-
-            <div className="py-3 flex items-center justify-between text-sm">
-              <span className="text-zinc-600 font-normal">Additional Duration Charge</span>
-              <span className="font-semibold text-zinc-900">£0.00</span>
-            </div>
-
-            <div className="py-3 flex items-center justify-between text-sm">
-              <span className="text-zinc-600 font-normal">Optional Add-ons · Not selected</span>
-              <span className="font-semibold text-zinc-900">£0.00</span>
-            </div>
-
-            <div className="py-3 flex items-center justify-between text-sm">
-              <span className="text-zinc-600 font-normal">Applicable Fees · Not configured</span>
-              <span className="font-semibold text-zinc-900">£0.00</span>
-            </div>
-
+            {taxLines.map((t) => (
+              <div key={t.name} className="py-3 flex items-center justify-between text-sm">
+                <span className="text-zinc-500 font-normal">{t.name} ({t.percentage}%)</span>
+                <span className="font-semibold text-zinc-700">£{t.amount.toFixed(2)}</span>
+              </div>
+            ))}
             <div className="pt-4 pb-1 flex items-baseline justify-between">
-              <span className="text-base font-bold text-zinc-950">Estimated Total · GBP</span>
+              <span className="text-base font-bold text-zinc-950">Total · GBP</span>
               <span className="text-xl sm:text-2xl font-extrabold tracking-tight text-zinc-950">
-                {calculation.total !== null ? `£${calculation.total.toFixed(2)}` : 'Price to be confirmed'}
+                {grandTotal !== null ? `£${grandTotal.toFixed(2)}` : 'Price to be confirmed'}
               </span>
             </div>
           </>

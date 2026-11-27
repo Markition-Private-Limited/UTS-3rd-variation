@@ -7,11 +7,14 @@ const EmailLogSchema = new Schema(
     type: {
       type: String,
       required: true,
-      enum: ['booking_confirmation', 'admin_alert', 'status_update'],
+      enum: ['booking_received', 'booking_confirmation', 'admin_alert', 'status_update'],
     },
-    to: { type: String, required: true },
-    subject: { type: String, required: true },
-    body: { type: String, required: true },
+    to:           { type: String, required: true },
+    subject:      { type: String, required: true },
+    body:         { type: String, required: true },
+    resendId:     { type: String, default: null },  // Resend message id on success
+    sendError:    { type: String, default: null },  // error message on failure
+    triggered_by: { type: String, required: true }, // 'System' or admin identifier
   },
   { timestamps: true },
 )

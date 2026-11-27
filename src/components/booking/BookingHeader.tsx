@@ -69,8 +69,12 @@ function parseDisplayDate(displayDate: string): string {
   const m = displayDate.match(/^(\d{1,2})\s+(\w+)\s+(\d{4})/);
   if (m && MONTHS[m[2]]) return `${m[3]}-${MONTHS[m[2]]}-${m[1].padStart(2, '0')}`;
   try {
+    // Use UTC constructor to avoid local-midnight → UTC-previous-day shift in BST
     const d = new Date(displayDate);
-    if (!isNaN(d.getTime())) return d.toISOString().split('T')[0];
+    if (!isNaN(d.getTime())) {
+      const utc = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+      return utc.toISOString().split('T')[0];
+    }
   } catch { /* ignore */ }
   return '';
 }
@@ -104,6 +108,7 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
   const [localPickupCity, setLocalPickupCity] = useState('');
   const [localDropoffCity, setLocalDropoffCity] = useState('');
   const [touched, setTouched] = useState(false);
+  const [locErr, setLocErr] = useState('');
 
   const openPanel = () => {
     setLocalTab(SERVICE_TO_TAB[currentService]);
@@ -119,6 +124,7 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
     setLocalPickupCity(pickupCity ?? '');
     setLocalDropoffCity(dropoffCity ?? '');
     setTouched(false);
+    setLocErr('');
     setPanelOpen(true);
   };
 
@@ -131,6 +137,13 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
     if (localTab === 'City to City' && (!localPickupCity || !localDropoffCity)) return;
     if (localTab === 'Airport Transfer' && !localForm.destination.trim()) return;
     if (localTab === 'Sightseeing Chauffeur' && !localForm.destination.trim()) return;
+
+    if (localTab === 'Sightseeing Chauffeur' &&
+        localForm.pickup.trim().toLowerCase() === localForm.destination.trim().toLowerCase()) {
+      setLocErr('Pickup and drop-off locations must be different.');
+      return;
+    }
+    setLocErr('');
 
     const newService = TAB_TO_SERVICE[localTab];
 
@@ -301,12 +314,13 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
                 duration={localDuration}
                 onDuration={setLocalDuration}
                 form={localForm}
-                onField={(k) => (e) => setLocalForm((f) => ({ ...f, [k]: e.target.value }))}
-                onValue={(k, v) => setLocalForm((f) => ({ ...f, [k]: v }))}
+                onField={(k) => (e) => { setLocalForm((f) => ({ ...f, [k]: e.target.value })); setLocErr(''); }}
+                onValue={(k, v) => { setLocalForm((f) => ({ ...f, [k]: v })); if (k === 'pickup' || k === 'destination') setLocErr(''); }}
                 passengers={localPassengers}
                 onPassengers={setLocalPassengers}
                 touched={touched}
                 onSubmit={handleApply}
+                locationError={locErr}
                 pickupCity={localPickupCity}
                 onPickupCity={setLocalPickupCity}
                 dropoffCity={localDropoffCity}

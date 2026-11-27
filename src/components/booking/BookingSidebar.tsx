@@ -35,7 +35,14 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
 
   // Live price estimate for airport-transfer — fetched from the server using
   // the real Google Routes API so the distance reflects the actual addresses.
-  const [estimate, setEstimate] = useState<{ price: number; distanceKm?: number; ratePerKm?: number } | null>(null);
+  type EstimateTaxLine = { name: string; percentage: number; amount: number };
+  const [estimate, setEstimate] = useState<{
+    price: number;
+    distanceKm?: number;
+    ratePerKm?: number;
+    baseFare?: number;
+    taxes?: EstimateTaxLine[];
+  } | null>(null);
   const [estimating, setEstimating] = useState(false);
 
   useEffect(() => {
@@ -55,7 +62,13 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
         .then((r) => r.json())
         .then((data) => {
           if (data.ok) {
-            setEstimate({ price: data.price, distanceKm: data.distanceKm, ratePerKm: data.breakdown?.ratePerUnit });
+            setEstimate({
+              price: data.price,
+              distanceKm: data.distanceKm,
+              ratePerKm: data.breakdown?.ratePerUnit,
+              baseFare: data.breakdown?.baseFare,
+              taxes: data.breakdown?.taxes ?? [],
+            });
             if (typeof data.distanceKm === 'number') {
               onUpdateState({ sampleDistanceKm: data.distanceKm });
             }
@@ -214,8 +227,16 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
                           ? `£${estimate.ratePerKm.toFixed(2)}/km · ${estimate.distanceKm} km`
                           : 'Base fare'}
                       </span>
-                      <span className="font-semibold text-zinc-900">£{estimate.price.toFixed(2)}</span>
+                      <span className="font-semibold text-zinc-900">
+                        £{(estimate.baseFare ?? estimate.price).toFixed(2)}
+                      </span>
                     </div>
+                    {(estimate.taxes ?? []).map((t) => (
+                      <div key={t.name} className="flex items-center justify-between text-xs text-zinc-500 mt-1">
+                        <span>{t.name} ({t.percentage}%)</span>
+                        <span>£{t.amount.toFixed(2)}</span>
+                      </div>
+                    ))}
                     <div className="pt-1.5 mt-1 border-t border-zinc-200 flex items-center justify-between">
                       <span className="font-bold text-zinc-950">Total</span>
                       <span className="font-extrabold text-zinc-950 text-sm">£{estimate.price.toFixed(2)}</span>
@@ -270,7 +291,7 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400">Selected Vehicle</span>
                 <span className="text-xs font-bold text-zinc-950">
-                  {estimating ? 'Calculating…' : estimate ? `£${estimate.price.toFixed(2)} est.` : priceCalc.total !== null ? `£${priceCalc.total.toFixed(2)} est.` : 'Price to be confirmed'}
+                  {estimating ? 'Calculating…' : estimate ? `£${estimate.price.toFixed(2)}` : priceCalc.total !== null ? `£${priceCalc.total.toFixed(2)}` : 'Price to be confirmed'}
                 </span>
               </div>
               <div className="flex items-center gap-3 bg-zinc-50 p-2.5 rounded-xl border border-zinc-200/80">
@@ -418,6 +439,7 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
                     {editingDropoff ? (
                       <div className="mt-1 flex gap-2">
                         <PlacesInput value={state.destinationAddress} onChange={(v) => onUpdateState({ destinationAddress: v })} popClassName="!bg-zinc-900/95"
+                          londonOnly
                           className="w-full text-[16px] sm:text-xs border border-zinc-300 rounded px-2 py-1" />
                         <button onClick={() => setEditingDropoff(false)} className="text-[11px] bg-zinc-950 text-white px-2 py-1 rounded shrink-0">Done</button>
                       </div>
