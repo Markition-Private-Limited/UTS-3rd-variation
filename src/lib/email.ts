@@ -13,9 +13,9 @@ function getResend(): Resend {
   return _resend
 }
 
-const FROM = 'United Travel Services <noreply@unitedtravelservices.co.uk>'
+const FROM = process.env.EMAIL_FROM ?? 'United Travel Services <noreply@unitedtravelservices.co.uk>'
 
-export type EmailType = 'booking_received' | 'booking_confirmation' | 'admin_alert' | 'status_update'
+export type EmailType = 'booking_received' | 'booking_confirmation' | 'admin_alert' | 'status_update' | 'refund_issued'
 
 // ── Private HTML helpers ──────────────────────────────────────────────────────
 
@@ -337,7 +337,73 @@ Review and confirm in the admin dashboard.`.trim()
   })
 }
 
-// ── 4. Status Update ───────────────────────────────────────────────────────────
+// ── 4. Refund Issued ───────────────────────────────────────────────────────────
+// Fires when a Stripe refund has been successfully initiated for a cancelled booking.
+
+export async function sendRefundConfirmation(
+  booking: {
+    ref: string
+    passengerName: string
+    passengerEmail: string
+    vehicleName: string
+    pickup: string
+    date: string
+    time: string
+    price: number
+    currency: string
+    refund_reference: string
+  },
+  triggeredBy = 'Admin',
+): Promise<void> {
+  const s = currencySym(booking.currency)
+  const pairs: [string, string | null | undefined][] = [
+    ['Reference',        esc(booking.ref)],
+    ['Vehicle',          esc(booking.vehicleName)],
+    ['Pickup',           esc(booking.pickup)],
+    ['Date',             esc(formatDate(booking.date))],
+    ['Time',             esc(booking.time)],
+    ['Refund Amount',    `${s}${booking.price.toFixed(2)}`],
+    ['Refund Reference', esc(booking.refund_reference)],
+  ]
+
+  const html = layout(`Refund Issued — ${booking.ref}`, `
+    <h2 style="margin:0 0 6px;font-size:22px;color:#111;">Your Refund Has Been Issued</h2>
+    <p style="margin:0 0 28px;font-size:15px;color:#555;">Dear <strong>${esc(booking.passengerName)}</strong>, your refund of <strong>${s}${booking.price.toFixed(2)}</strong> has been issued for booking <strong>${esc(booking.ref)}</strong>.</p>
+    ${detailCard(pairs)}
+    ${notice('Refunds typically appear on your bank statement within 5–10 business days, depending on your card issuer. The refund will be returned to the original payment method.')}
+    <p style="margin:0;font-size:13px;color:#999;">If you have any questions, please contact us and quote your booking reference.</p>
+  `)
+
+  const text = `Dear ${booking.passengerName},
+
+Your refund of ${s}${booking.price.toFixed(2)} has been issued for booking ${booking.ref}.
+
+REFUND DETAILS
+Reference:        ${booking.ref}
+Vehicle:          ${booking.vehicleName}
+Pickup:           ${booking.pickup}
+Date:             ${formatDate(booking.date)} at ${booking.time}
+Refund Amount:    ${s}${booking.price.toFixed(2)}
+Refund Reference: ${booking.refund_reference}
+
+Refunds typically appear on your bank statement within 5–10 business days, depending on your card issuer. The refund will be returned to the original payment method.
+
+If you have any questions, please contact us and quote your booking reference.
+
+United Travel Services`.trim()
+
+  await sendEmail({
+    to: booking.passengerEmail,
+    subject: `Refund Issued — ${booking.ref} | United Travel Services`,
+    type: 'refund_issued',
+    body: text,
+    html,
+    bookingRef: booking.ref,
+    triggered_by: triggeredBy,
+  })
+}
+
+// ── 5. Status Update ───────────────────────────────────────────────────────────
 // Fires when admin marks a booking Completed or Cancelled.
 
 export async function sendStatusUpdate(

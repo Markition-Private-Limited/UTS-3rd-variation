@@ -42,8 +42,22 @@ export async function verifyPaymentIntent(paymentIntentId: string): Promise<Paym
 
 // Issue a full refund for a given PaymentIntent.
 // Returns the Stripe Refund id on success, throws on failure.
-export async function refundPaymentIntent(paymentIntentId: string): Promise<string> {
+export type RefundResult = {
+  id: string
+  status: string | null
+  existing: boolean
+}
+
+export async function refundPaymentIntent(paymentIntentId: string): Promise<RefundResult> {
   const stripe = getStripe()
+  const existing = await stripe.refunds.list({ payment_intent: paymentIntentId, limit: 10 })
+  const activeRefund = existing.data.find((refund) =>
+    refund.status === 'succeeded' || refund.status === 'pending' || refund.status === 'requires_action',
+  )
+  if (activeRefund) {
+    return { id: activeRefund.id, status: activeRefund.status, existing: true }
+  }
+
   const refund = await stripe.refunds.create({ payment_intent: paymentIntentId })
-  return refund.id
+  return { id: refund.id, status: refund.status, existing: false }
 }

@@ -3,6 +3,7 @@ import Stripe from 'stripe'
 import { getStripe } from '@/lib/stripe'
 import { connectDB } from '@/lib/mongodb'
 import { BookingModel } from '@/models/Booking'
+import { sendRefundConfirmation } from '@/lib/email'
 
 // Must receive the raw body — Next.js must not parse it before we do.
 export const config = { api: { bodyParser: false } }
@@ -12,6 +13,7 @@ const HANDLED_EVENTS: Stripe.Event['type'][] = [
   'payment_intent.succeeded',
   'payment_intent.payment_failed',
   'charge.refunded',
+  'charge.refund.updated',
 ]
 
 // POST /api/webhooks/stripe
@@ -94,9 +96,50 @@ async function handleEvent(event: Stripe.Event) {
       const booking = await BookingModel.findOne({ transaction_reference: piId })
       if (!booking) return
 
-      booking.refund_status = 'Issued'
-      await booking.save()
+      // Only upgrade to Issued — don't overwrite a Failed status set by refund.updated
+      if (booking.refund_status !== 'Issued') {
+        booking.refund_status = 'Issued'
+        await booking.save()
+      }
       console.log('[stripe-webhook] charge.refunded — booking:', booking.ref)
+      break
+    }
+
+    case 'charge.refund.updated': {
+      // Fires when a refund transitions state — most importantly when it fails.
+      const refund = event.data.object as Stripe.Refund
+      const piId = typeof refund.payment_intent === 'string'
+        ? refund.payment_intent
+        : refund.payment_intent?.id
+      if (!piId) return
+
+      const booking = await BookingModel.findOne({ transaction_reference: piId })
+      if (!booking) return
+
+      if (refund.status === 'failed' || refund.status === 'canceled') {
+        booking.refund_status = 'Failed'
+        await booking.save()
+        console.error('[stripe-webhook] charge.refund.updated — refund failed for booking:', booking.ref, refund.id)
+      } else if (refund.status === 'succeeded' && booking.refund_status !== 'Issued') {
+        booking.refund_status = 'Issued'
+        const refundRef = booking.refund_reference || refund.id
+        booking.refund_reference = refundRef
+        await booking.save()
+        // Send email if we haven't already (e.g. API route was offline when refund was created)
+        await sendRefundConfirmation({
+          ref: booking.ref,
+          passengerName: booking.passengerName,
+          passengerEmail: booking.passengerEmail,
+          vehicleName: booking.vehicleName,
+          pickup: booking.pickup,
+          date: booking.date,
+          time: booking.time,
+          price: booking.price,
+          currency: booking.currency,
+          refund_reference: refundRef,
+        }, 'System')
+        console.log('[stripe-webhook] charge.refund.updated — refund succeeded for booking:', booking.ref)
+      }
       break
     }
   }

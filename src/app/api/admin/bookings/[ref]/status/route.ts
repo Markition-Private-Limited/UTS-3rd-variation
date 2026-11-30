@@ -2,7 +2,7 @@ import { NextRequest, NextResponse, connection } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { BookingModel } from '@/models/Booking'
 import { requireAdmin } from '@/lib/admin-auth'
-import { sendBookingConfirmation, sendStatusUpdate } from '@/lib/email'
+import { sendBookingConfirmation, sendStatusUpdate, sendRefundConfirmation } from '@/lib/email'
 import { refundPaymentIntent } from '@/lib/payment'
 
 type AdminStatus = 'Confirmed' | 'Completed' | 'Cancelled'
@@ -71,10 +71,25 @@ export async function PATCH(
   // Manual bookings (payment_status='Manual') have no charge to refund.
   if (newStatus === 'Cancelled' && booking.payment_status === 'Paid' && booking.transaction_reference) {
     try {
-      const refundId = await refundPaymentIntent(booking.transaction_reference)
-      booking.refund_status = 'Pending'
-      booking.refund_reference = refundId
+      const refund = await refundPaymentIntent(booking.transaction_reference)
+      booking.refund_status = refund.status === 'succeeded' ? 'Issued' : 'Pending'
+      booking.refund_reference = refund.id
       await booking.save()
+      // Notify the passenger that their refund has been issued
+      if (booking.refund_status === 'Issued') {
+        await sendRefundConfirmation({
+          ref: booking.ref,
+          passengerName: booking.passengerName,
+          passengerEmail: booking.passengerEmail,
+          vehicleName: booking.vehicleName,
+          pickup: booking.pickup,
+          date: booking.date,
+          time: booking.time,
+          price: booking.price,
+          currency: booking.currency,
+          refund_reference: refund.id,
+        }, 'Admin')
+      }
     } catch (err) {
       // Refund attempt failed — flag it on the booking so admin can act.
       // Booking is still Cancelled; refund needs manual follow-up.

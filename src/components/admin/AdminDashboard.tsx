@@ -18,6 +18,8 @@ type BookingRow = {
   passengerEmail: string;
   status: string;
   payment_status: string;
+  refund_status?: string;
+  refund_reference?: string;
   price: number;
   currency: string;
   createdAt: string;
@@ -37,6 +39,8 @@ type BookingDetail = BookingRow & {
   flightNumber: string;
   durationHours: number | null;
   transaction_reference: string;
+  refund_status?: string;
+  refund_reference?: string;
   priceBreakdown: {
     baseFare?: number;
     taxes?: TaxLine[];
@@ -67,6 +71,8 @@ type EmailLogEntry = {
   to: string;
   subject: string;
   body: string;
+  resendId?: string | null;
+  sendError?: string | null;
   createdAt: string;
 };
 
@@ -80,6 +86,8 @@ const STATUS_COLOR: Record<string, string> = {
   Paid:      'bg-emerald-900/30 text-emerald-300 border border-emerald-700/40',
   Failed:    'bg-red-900/30 text-red-300 border border-red-700/40',
   Manual:    'bg-purple-900/30 text-purple-300 border border-purple-700/40',
+  Issued:    'bg-emerald-900/30 text-emerald-300 border border-emerald-700/40',
+  Required:  'bg-amber-900/30 text-amber-300 border border-amber-700/40',
   None:      'bg-neutral-800 text-neutral-400 border border-neutral-700/40',
 };
 
@@ -91,6 +99,8 @@ const STATUS_DOT: Record<string, string> = {
   Paid:      'bg-emerald-400',
   Failed:    'bg-red-400',
   Manual:    'bg-purple-400',
+  Issued:    'bg-emerald-400',
+  Required:  'bg-amber-400',
 };
 
 function StatusBadge({ label }: { label: string }) {
@@ -121,8 +131,10 @@ function BookingDetailPanel({
   const [emailLogs, setEmailLogs] = useState<EmailLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  const [refundUpdating, setRefundUpdating] = useState(false);
   const [error, setError] = useState('');
   const [statusError, setStatusError] = useState('');
+  const [refundError, setRefundError] = useState('');
 
   useEffect(() => {
     setLoading(true);
@@ -150,12 +162,42 @@ function BookingDetailPanel({
         setStatusError(data.error ?? 'Status change failed.');
         return;
       }
-      setBooking(b => b ? { ...b, status: data.status } : b);
+      setBooking(b => b ? {
+        ...b,
+        status: data.status,
+        payment_status: data.payment_status ?? b.payment_status,
+        refund_status: data.refund_status ?? b.refund_status,
+        refund_reference: data.refund_reference ?? b.refund_reference,
+      } : b);
       onStatusChanged();
     } catch {
       setStatusError('Network error. Please try again.');
     } finally {
       setUpdating(false);
+    }
+  };
+
+  const issueRefund = async () => {
+    if (!booking || !window.confirm(`Issue a full Stripe refund for ${booking.ref}?`)) return;
+    setRefundUpdating(true);
+    setRefundError('');
+    try {
+      const res = await fetch(`/api/admin/bookings/${bookingRef}/refund`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        setRefundError(data.error ?? 'Refund could not be initiated.');
+        setBooking(b => b ? { ...b, refund_status: data.refund_status ?? b.refund_status } : b);
+        return;
+      }
+      setBooking(b => b ? {
+        ...b,
+        refund_status: data.refund_status,
+        refund_reference: data.refund_reference,
+      } : b);
+    } catch {
+      setRefundError('Network error. Please try again.');
+    } finally {
+      setRefundUpdating(false);
     }
   };
 
@@ -184,7 +226,7 @@ function BookingDetailPanel({
           <div className="flex-1 px-6 py-5 space-y-6">
             {/* Status card */}
             <div className="bg-neutral-800/60 border border-neutral-700/50 rounded-xl overflow-hidden">
-              <div className="grid grid-cols-2 divide-x divide-neutral-700/50">
+              <div className="grid grid-cols-3 divide-x divide-neutral-700/50">
                 <div className="px-4 py-3">
                   <p className="text-[9px] font-bold tracking-[0.15em] uppercase text-neutral-500 mb-2">Booking</p>
                   <StatusBadge label={booking.status} />
@@ -193,11 +235,33 @@ function BookingDetailPanel({
                   <p className="text-[9px] font-bold tracking-[0.15em] uppercase text-neutral-500 mb-2">Payment</p>
                   <StatusBadge label={booking.payment_status} />
                 </div>
+                <div className="px-4 py-3">
+                  <p className="text-[9px] font-bold tracking-[0.15em] uppercase text-neutral-500 mb-2">Refund</p>
+                  <StatusBadge label={booking.refund_status || (booking.status === 'Cancelled' && booking.payment_status === 'Paid' ? 'Required' : 'None')} />
+                </div>
               </div>
               {booking.transaction_reference && (
                 <div className="border-t border-neutral-700/50 px-4 py-2.5">
                   <p className="text-[9px] font-bold tracking-[0.15em] uppercase text-neutral-500 mb-1">Transaction Reference</p>
                   <p className="text-[11px] text-neutral-300 font-mono break-all">{booking.transaction_reference}</p>
+                </div>
+              )}
+              {booking.refund_reference && (
+                <div className="border-t border-neutral-700/50 px-4 py-2.5">
+                  <p className="text-[9px] font-bold tracking-[0.15em] uppercase text-neutral-500 mb-1">Refund Reference</p>
+                  <p className="text-[11px] text-neutral-300 font-mono break-all">{booking.refund_reference}</p>
+                </div>
+              )}
+              {booking.status === 'Cancelled' && booking.payment_status === 'Paid' && booking.refund_status !== 'Issued' && (
+                <div className="border-t border-neutral-700/50 px-4 py-3">
+                  {refundError && <p className="text-red-400 text-xs mb-2">{refundError}</p>}
+                  <button
+                    disabled={refundUpdating || booking.refund_status === 'Pending'}
+                    onClick={issueRefund}
+                    className="w-full py-2.5 rounded-lg bg-amber-700 hover:bg-amber-600 text-white text-xs font-semibold tracking-wide transition-colors disabled:opacity-50"
+                  >
+                    {refundUpdating ? 'Issuing refund…' : booking.refund_status === 'Failed' ? 'Retry full refund' : 'Issue full refund'}
+                  </button>
                 </div>
               )}
             </div>
@@ -288,6 +352,13 @@ function BookingDetailPanel({
                       </div>
                       <p className="text-neutral-400">To: {log.to}</p>
                       <p className="text-neutral-500 uppercase tracking-wide text-[10px]">{log.type}</p>
+                      {log.sendError ? (
+                        <p className="text-red-400 text-[10px]">Delivery failed: {log.sendError}</p>
+                      ) : log.resendId ? (
+                        <p className="text-emerald-400 text-[10px]">Accepted by email provider</p>
+                      ) : (
+                        <p className="text-amber-400 text-[10px]">Delivery not confirmed</p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -694,7 +765,7 @@ export function AdminDashboard() {
           <table className="w-full text-xs">
             <thead className="bg-neutral-900 border-b border-neutral-800">
               <tr>
-                {['Reference', 'Customer', 'Journey', 'Date', 'Vehicle', 'Price', 'Status', 'Payment'].map(h => (
+                {['Reference', 'Customer', 'Journey', 'Date', 'Vehicle', 'Price', 'Status', 'Payment', 'Refund'].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-[10px] font-semibold tracking-[0.15em] uppercase text-neutral-500">{h}</th>
                 ))}
               </tr>
@@ -702,12 +773,12 @@ export function AdminDashboard() {
             <tbody className="divide-y divide-neutral-800/60">
               {loading && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-neutral-500">Loading…</td>
+                    <td colSpan={9} className="px-4 py-10 text-center text-neutral-500">Loading…</td>
                 </tr>
               )}
               {!loading && bookings.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-neutral-500">No bookings found.</td>
+                    <td colSpan={9} className="px-4 py-10 text-center text-neutral-500">No bookings found.</td>
                 </tr>
               )}
               {!loading && bookings.map(b => (
@@ -730,6 +801,7 @@ export function AdminDashboard() {
                   <td className="px-4 py-3 text-neutral-100 font-semibold whitespace-nowrap">{fmt(b.price, b.currency)}</td>
                   <td className="px-4 py-3"><StatusBadge label={b.status} /></td>
                   <td className="px-4 py-3"><StatusBadge label={b.payment_status} /></td>
+                  <td className="px-4 py-3"><StatusBadge label={b.refund_status || (b.status === 'Cancelled' && b.payment_status === 'Paid' ? 'Required' : 'None')} /></td>
                 </tr>
               ))}
             </tbody>

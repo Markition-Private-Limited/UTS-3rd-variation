@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
-      .select('ref serviceType vehicleName vehicleTier pickup dropoff date time passengerName passengerEmail status payment_status price currency createdAt')
+      .select('ref serviceType vehicleName vehicleTier pickup dropoff date time passengerName passengerEmail status payment_status refund_status refund_reference price currency createdAt')
       .lean(),
     BookingModel.countDocuments(filter),
   ])
