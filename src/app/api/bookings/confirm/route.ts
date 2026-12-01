@@ -164,38 +164,37 @@ export async function POST(req: NextRequest) {
     transaction_reference: payResult.transactionRef,
   })
 
-  // Send booking received email to customer
-  void sendBookingReceived({
-    ref: booking.ref,
-    passengerName: booking.passengerName,
-    passengerEmail: booking.passengerEmail,
-    vehicleName: booking.vehicleName,
-    serviceType: booking.serviceType,
-    pickup: booking.pickup,
-    dropoff: booking.dropoff,
-    date: booking.date,
-    time: booking.time,
-    price: booking.price,
-    currency: booking.currency,
-    passengerCount: booking.passengerCount,
-    luggageCount: booking.luggageCount,
-    flightNumber: booking.flightNumber || undefined,
-  })
-
-  // Alert admin that payment was received and booking awaits review
-  void sendAdminAlert({
-    ref: booking.ref,
-    passengerName: booking.passengerName,
-    passengerEmail: booking.passengerEmail,
-    vehicleName: booking.vehicleName,
-    serviceType: booking.serviceType,
-    pickup: booking.pickup,
-    dropoff: booking.dropoff,
-    date: booking.date,
-    time: booking.time,
-    price: booking.price,
-    currency: booking.currency,
-  })
+  await Promise.all([
+    sendBookingReceived({
+      ref: booking.ref,
+      passengerName: booking.passengerName,
+      passengerEmail: booking.passengerEmail,
+      vehicleName: booking.vehicleName,
+      serviceType: booking.serviceType,
+      pickup: booking.pickup,
+      dropoff: booking.dropoff,
+      date: booking.date,
+      time: booking.time,
+      price: booking.price,
+      currency: booking.currency,
+      passengerCount: booking.passengerCount,
+      luggageCount: booking.luggageCount,
+      flightNumber: booking.flightNumber || undefined,
+    }),
+    sendAdminAlert({
+      ref: booking.ref,
+      passengerName: booking.passengerName,
+      passengerEmail: booking.passengerEmail,
+      vehicleName: booking.vehicleName,
+      serviceType: booking.serviceType,
+      pickup: booking.pickup,
+      dropoff: booking.dropoff,
+      date: booking.date,
+      time: booking.time,
+      price: booking.price,
+      currency: booking.currency,
+    }),
+  ])
 
   return NextResponse.json(
     {
