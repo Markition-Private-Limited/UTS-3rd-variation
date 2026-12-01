@@ -79,9 +79,9 @@ Pricing calculated from UTS rate card.`;
               <h4 className="font-bold text-base text-zinc-950">{vehicle.name}</h4>
               <p className="text-xs text-zinc-600">{vehicle.modelExample}</p>
               <div className="mt-1 flex items-center gap-3 text-xs text-zinc-500">
-                <span>{state.passengers} Passengers</span>
+                <span>{state.passengers} passenger{state.passengers === 1 ? '' : 's'}</span>
                 <span>·</span>
-                <span>{state.luggageCount} Luggage Bags</span>
+                <span>{state.luggageCount === 0 ? 'No luggage' : `${state.luggageCount} ${state.luggageType === 'large' ? 'large check-in' : state.luggageType === 'check-in' ? 'check-in' : 'carry-on'} bag${state.luggageCount === 1 ? '' : 's'}`}</span>
               </div>
             </div>
           </div>

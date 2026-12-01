@@ -96,9 +96,12 @@ function DateField({ label, value, onChange, error, lock }: { label: string; val
   useEffect(() => {
     // one-time init of today's date + calendar view on mount
     const now = new Date();
+    const todayStr = iso(now.getFullYear(), now.getMonth(), now.getDate());
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTodayIso(iso(now.getFullYear(), now.getMonth(), now.getDate()));
-    const start = value ? new Date(value + "T00:00:00") : now;
+    setTodayIso(todayStr);
+    // If the stored date is in the past open the calendar to the current month instead
+    const storedIsPast = !!value && value < todayStr;
+    const start = storedIsPast || !value ? now : new Date(value + "T00:00:00");
     setView({ y: start.getFullYear(), m: start.getMonth() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -113,6 +116,12 @@ function DateField({ label, value, onChange, error, lock }: { label: string; val
       return { y: dt.getFullYear(), m: dt.getMonth() };
     });
 
+  // Derive current month from todayIso so the prev button can be disabled.
+  const todayParts = todayIso ? todayIso.split('-').map(Number) : [0, 0];
+  // True when the calendar view is at the current month — the ‹ button should be disabled here.
+  const atCurrentMonth =
+    !!todayIso && vw.y === todayParts[0] && vw.m === todayParts[1] - 1;
+
   const display = value
     ? new Date(value + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
     : "";
@@ -123,7 +132,7 @@ function DateField({ label, value, onChange, error, lock }: { label: string; val
       {open && (
         <div className={`${GLASS_POP} w-64`}>
           <div className="mb-2 flex items-center justify-between px-1 text-sm">
-            <button type="button" onClick={() => shift(-1)} className="rounded-full px-2 py-1 hover:bg-white/10" aria-label="Previous month">‹</button>
+            <button type="button" onClick={() => shift(-1)} disabled={atCurrentMonth} className={`rounded-full px-2 py-1 transition-colors ${atCurrentMonth ? 'text-white/20 cursor-not-allowed' : 'hover:bg-white/10'}`} aria-label="Previous month">‹</button>
             <span className="font-medium">{MONTHS[vw.m]} {vw.y}</span>
             <button type="button" onClick={() => shift(1)} className="rounded-full px-2 py-1 hover:bg-white/10" aria-label="Next month">›</button>
           </div>
@@ -248,35 +257,31 @@ export const DURATION_OPTIONS: Record<"Day Service" | "Sightseeing Chauffeur" | 
   "Hourly Chauffeur": [4, 5, 6, 7, 8, 9, 10, 12].map((h) => ({ value: h, label: `${h} hours` })),
 };
 
-const PASSENGER_RANGES = [
-  { label: "1 – 3", max: 3 },
-  { label: "3 – 5", max: 5 },
-  { label: "5 – 7", max: 7 },
-  { label: "7 – 10", max: 10 },
-];
+const PASSENGER_COUNTS = Array.from({ length: 10 }, (_, i) => i + 1);
 
-function passengerRangeLabel(value: number) {
-  return PASSENGER_RANGES.find((r) => r.max === value)?.label ?? PASSENGER_RANGES[0].label;
+function passengerLabel(value: number) {
+  return `${value} passenger${value === 1 ? '' : 's'}`;
 }
 
 function PassengerField({ value, onChange, lock }: { value: number; onChange: (n: number) => void; lock: (v: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
+  const safeValue = PASSENGER_COUNTS.includes(value) ? value : 1;
   return (
     <div ref={ref} onMouseEnter={() => lock(true)} onMouseLeave={() => lock(false)} className="relative flex flex-col gap-2">
-      <Trigger label="Passengers" value={passengerRangeLabel(value)} placeholder="1 – 3" open={open} onToggle={() => setOpen((o) => !o)} icon={<Chevron />} />
+      <Trigger label="Passengers" value={passengerLabel(safeValue)} placeholder="1 passenger" open={open} onToggle={() => setOpen((o) => !o)} icon={<Chevron />} />
       {open && (
-        <div className={`${GLASS_POP} w-36`}>
-          {PASSENGER_RANGES.map((r) => (
+        <div className={`${GLASS_POP} w-44 max-h-56 overflow-y-auto`}>
+          {PASSENGER_COUNTS.map((n) => (
             <button
-              key={r.max}
+              key={n}
               type="button"
-              onClick={() => { onChange(r.max); setOpen(false); }}
+              onClick={() => { onChange(n); setOpen(false); }}
               className={`block w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors ${
-                r.max === value ? "bg-white text-black font-semibold" : "hover:bg-white/15"
+                n === safeValue ? "bg-white text-black font-semibold" : "hover:bg-white/15"
               }`}
             >
-              {r.label}
+              {passengerLabel(n)}
             </button>
           ))}
         </div>
@@ -341,6 +346,7 @@ export default function HeroBookingPanel({
   onValue,
   passengers,
   onPassengers,
+  hidePassengers,
   touched,
   onSubmit,
   timeError,
@@ -362,6 +368,7 @@ export default function HeroBookingPanel({
   onValue: (k: keyof HeroForm, v: string) => void;
   passengers: number;
   onPassengers: (n: number) => void;
+  hidePassengers?: boolean;
   touched: boolean;
   onSubmit: (e: React.FormEvent) => void;
   timeError?: string;
@@ -625,7 +632,7 @@ export default function HeroBookingPanel({
           <TimeField lock={lockOn} label={(tab === "Airport Transfer" || tab === "City to City") ? "Pickup Time" : "Start Time"} value={form.time} onChange={(v) => onValue("time", v)} error={(touched && !form.time) || !!timeError} />
           {timeError && <span className="text-[11px] text-red-400 leading-tight">{timeError}</span>}
         </div>
-        <PassengerField lock={lockOn} value={passengers} onChange={onPassengers} />
+        {!hidePassengers && <PassengerField lock={lockOn} value={passengers} onChange={onPassengers} />}
 
         <button
           type="submit"

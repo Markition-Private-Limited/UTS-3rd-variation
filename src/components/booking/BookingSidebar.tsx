@@ -2,14 +2,81 @@
 
 import LocationInput from '@/components/ui/LocationInput';
 import PlacesInput from '@/components/ui/PlacesInput';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  MapPin, Plane, User, Briefcase,
+  MapPin, Plane, ChevronDown, Check,
 } from 'lucide-react';
 import { BookingState, Vehicle } from '@/types/booking';
 import { calculatePrice } from '@/data/fleet';
 import { addHours } from '@/lib/booking';
 import PillButtonContent from '@/components/ui/PillButtonContent';
+
+function SidebarSelect<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', handler);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', handler); document.removeEventListener('keydown', esc); };
+  }, [open]);
+
+  const selected = options.find((o) => o.value === value);
+
+  return (
+    <div ref={ref} className="relative">
+      <label className="block text-[11px] text-zinc-500 mb-1.5">{label}</label>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center justify-between gap-2 bg-white border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-zinc-900 hover:border-zinc-400 transition-colors focus:outline-none focus:ring-2 focus:ring-zinc-900/20"
+      >
+        <span>{selected?.label ?? '—'}</span>
+        <ChevronDown className={`w-4 h-4 text-zinc-400 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div className="absolute z-50 bottom-full mb-1.5 w-full rounded-xl border border-zinc-200 bg-white shadow-xl shadow-zinc-200/60 overflow-hidden">
+          <div className="max-h-52 overflow-y-auto py-1">
+            {options.map((o) => {
+              const active = o.value === value;
+              return (
+                <button
+                  key={String(o.value)}
+                  type="button"
+                  onClick={() => { onChange(o.value); setOpen(false); }}
+                  className={`w-full flex items-center justify-between px-3.5 py-2 text-sm transition-colors text-left ${
+                    active
+                      ? 'bg-zinc-950 text-white font-semibold'
+                      : 'text-zinc-800 hover:bg-zinc-50'
+                  }`}
+                >
+                  <span>{o.label}</span>
+                  {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface BookingSidebarProps {
   state: BookingState;
@@ -18,11 +85,12 @@ interface BookingSidebarProps {
   onContinue: () => void;
 }
 
-const LUGGAGE_TYPE_LABEL: Record<BookingState['luggageType'], string> = {
-  'carry-on': 'carry-on bag',
-  'check-in': 'check-in bag',
-  large: 'large bag',
-};
+const LUGGAGE_PRESETS: { key: string; label: string; count: number; type: BookingState['luggageType'] }[] = [
+  { key: 'none',       label: 'No luggage',       count: 0, type: 'carry-on' },
+  { key: '2-carry-on', label: '2 × Carry-on',     count: 2, type: 'carry-on' },
+  { key: '2-check-in', label: '2 × Check-in',     count: 2, type: 'check-in' },
+  { key: '1-large',    label: '1 × Large Check-in', count: 1, type: 'large'  },
+];
 
 export const BookingSidebar: React.FC<BookingSidebarProps> = ({
   state,
@@ -91,14 +159,11 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
   const isMinHoursValid = state.serviceType === 'airport-transfer' || state.serviceType === 'city-to-city' || state.durationHours >= 4;
   const isAirport = state.serviceType === 'airport-transfer';
 
-  const PASSENGER_RANGES = [
-    { label: "1 – 3 passengers", value: 3 },
-    { label: "3 – 5 passengers", value: 5 },
-    { label: "5 – 7 passengers", value: 7 },
-    { label: "7 – 10 passengers", value: 10 },
-  ];
-  const luggageOptions = Array.from({ length: selectedVehicle.luggage + 4 }, (_, i) => i);
-  const luggageLabel = LUGGAGE_TYPE_LABEL[state.luggageType];
+  const passengerOptions = Array.from({ length: 10 }, (_, i) => i + 1);
+
+  const currentLuggageKey =
+    state.luggageCount === 0 ? 'none' : `${state.luggageCount}-${state.luggageType}`;
+  const matchedPreset = LUGGAGE_PRESETS.find((p) => p.key === currentLuggageKey) ?? LUGGAGE_PRESETS[0];
 
   const renderPassengersLuggage = (boldHeading: boolean) => (
     <div className="space-y-3">
@@ -109,33 +174,24 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
           <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">Passengers &amp; Luggage</span>
         )}
       </div>
-      <div>
-        <label className={`block mb-1 ${boldHeading ? 'text-[11px] text-zinc-500' : 'text-[11px] font-semibold text-zinc-700'}`}>Passengers</label>
-        <select
-          value={state.passengers}
-          onChange={(e) => onUpdateState({ passengers: Number(e.target.value) })}
-          className="w-full text-[16px] sm:text-sm font-medium text-zinc-900 bg-zinc-50 border border-zinc-200 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-1 focus:ring-zinc-950"
-        >
-          {PASSENGER_RANGES.map((r) => (
-            <option key={r.value} value={r.value}>{r.label}</option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label className={`block mb-1 ${boldHeading ? 'text-[11px] text-zinc-500' : 'text-[11px] font-semibold text-zinc-700'}`}>Luggage</label>
-        <select
-          value={state.luggageCount}
-          onChange={(e) => onUpdateState({ luggageCount: Number(e.target.value) })}
-          className="w-full text-[16px] sm:text-sm font-medium text-zinc-900 bg-zinc-50 border border-zinc-200 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-1 focus:ring-zinc-950"
-        >
-          {luggageOptions.map((n) => (
-            <option key={n} value={n}>{n} {luggageLabel}{n === 1 ? '' : 's'}</option>
-          ))}
-        </select>
-      </div>
+      <SidebarSelect
+        label="Passengers"
+        value={state.passengers}
+        options={passengerOptions.map((n) => ({ value: n, label: `${n} passenger${n === 1 ? '' : 's'}` }))}
+        onChange={(n) => onUpdateState({ passengers: n })}
+      />
+      <SidebarSelect
+        label="Luggage"
+        value={matchedPreset.key}
+        options={LUGGAGE_PRESETS.map((p) => ({ value: p.key, label: p.label }))}
+        onChange={(key) => {
+          const preset = LUGGAGE_PRESETS.find((p) => p.key === key) ?? LUGGAGE_PRESETS[0];
+          onUpdateState({ luggageCount: preset.count, luggageType: preset.type });
+        }}
+      />
       {state.passengers > selectedVehicle.passengers && (
         <p className="text-[11px] text-amber-700 bg-amber-50 p-1.5 rounded border border-amber-200">
-          Note: Up to {state.passengers} passengers may exceed standard {selectedVehicle.name} seating ({selectedVehicle.passengers}).
+          Note: {state.passengers} passengers may exceed standard {selectedVehicle.name} seating ({selectedVehicle.passengers}).
         </p>
       )}
     </div>
@@ -306,25 +362,7 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
 
             {/* Passengers & Luggage + instructions */}
             <div className="p-3.5 sm:p-4 space-y-3 lg:shrink-0">
-              <div>
-                <span className="text-[11px] font-bold text-zinc-800 block mb-3">Passengers &amp; Luggage</span>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="flex items-center gap-2">
-                    <User className="w-4 h-4 text-zinc-500 shrink-0" />
-                    <div>
-                      <span className="text-[10px] text-zinc-400 block">Passengers</span>
-                      <span className="text-xs font-semibold text-zinc-900">{PASSENGER_RANGES.find((r) => r.value === state.passengers)?.label ?? `Up to ${state.passengers}`}</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Briefcase className="w-4 h-4 text-zinc-500 shrink-0" />
-                    <div>
-                      <span className="text-[10px] text-zinc-400 block">Luggage</span>
-                      <span className="text-xs font-semibold text-zinc-900">{state.luggageCount} {luggageLabel}{state.luggageCount === 1 ? '' : 's'}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              {renderPassengersLuggage(true)}
               <div>
                 <label className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block mb-1">Additional pickup instructions (optional)</label>
                 <input type="text" placeholder="e.g. entrance or luggage details" value={state.specialInstructions}

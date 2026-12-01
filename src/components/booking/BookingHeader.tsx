@@ -104,11 +104,23 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
   const [localForm, setLocalForm] = useState<HeroForm>({ pickup: '', destination: '', date: '', time: '' });
   const [localDirection, setLocalDirection] = useState<Direction>('departure');
   const [localDuration, setLocalDuration] = useState(6);
-  const [localPassengers, setLocalPassengers] = useState(3);
   const [localPickupCity, setLocalPickupCity] = useState('');
   const [localDropoffCity, setLocalDropoffCity] = useState('');
   const [touched, setTouched] = useState(false);
   const [locErr, setLocErr] = useState('');
+
+  // Reset location fields when the user switches service tabs inside the popup.
+  // Date/time carry over (reasonable for a re-search on the same day); locations
+  // must NOT carry over because a valid location for one service (e.g. an airport
+  // name for Airport Transfer) is invalid or meaningless for another.
+  const handleTabChange = (tab: Tab) => {
+    setLocalTab(tab);
+    setLocalForm((f) => ({ ...f, pickup: '', destination: '' }));
+    setLocalPickupCity('');
+    setLocalDropoffCity('');
+    setLocErr('');
+    setTouched(false);
+  };
 
   const openPanel = () => {
     setLocalTab(SERVICE_TO_TAB[currentService]);
@@ -120,7 +132,6 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
     });
     setLocalDirection(transferDirection);
     setLocalDuration(durationHours);
-    setLocalPassengers(passengers);
     setLocalPickupCity(pickupCity ?? '');
     setLocalDropoffCity(dropoffCity ?? '');
     setTouched(false);
@@ -167,7 +178,9 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
       pickupTime: localForm.time,
       durationHours: localDuration,
       transferDirection: localDirection,
-      passengers: localPassengers,
+      // passengers and luggageCount are intentionally omitted here — they are
+      // edited exclusively from the booking sidebar so there is a single source
+      // of truth and no risk of the popup overwriting a value the user set there.
       ...(newService === 'city-to-city'
         ? { pickupCity: localPickupCity, dropoffCity: localDropoffCity, routeSlug }
         : {}),
@@ -307,7 +320,7 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
               {/* The exact same panel as the homepage — same glass, same fields, same behaviour */}
               <HeroBookingPanel
                 tab={localTab}
-                onTab={setLocalTab}
+                onTab={handleTabChange}
                 showTabs
                 direction={localDirection}
                 onDirection={setLocalDirection}
@@ -316,8 +329,9 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
                 form={localForm}
                 onField={(k) => (e) => { setLocalForm((f) => ({ ...f, [k]: e.target.value })); setLocErr(''); }}
                 onValue={(k, v) => { setLocalForm((f) => ({ ...f, [k]: v })); if (k === 'pickup' || k === 'destination') setLocErr(''); }}
-                passengers={localPassengers}
-                onPassengers={setLocalPassengers}
+                passengers={3}
+                onPassengers={() => {}}
+                hidePassengers
                 touched={touched}
                 onSubmit={handleApply}
                 locationError={locErr}

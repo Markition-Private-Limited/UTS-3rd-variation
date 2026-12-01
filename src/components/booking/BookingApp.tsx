@@ -47,11 +47,11 @@ export default function BookingApp() {
     airportTerminal: 'Terminal 5 (LHR)',
     pickupAddress: 'The Langham, 1c Portland Place, London W1B 1JA',
     destinationAddress: 'Heathrow Airport · Terminal 5 (LHR)',
-    pickupDate: '18 November 2026',
-    pickupTime: '06:00',
+    pickupDate: '',
+    pickupTime: '',
     durationHours: 6,
-    passengers: 3,
-    luggageCount: 2,
+    passengers: 1,
+    luggageCount: 0,
     luggageType: 'carry-on',
     specialInstructions: '',
   });
@@ -140,14 +140,16 @@ export default function BookingApp() {
 
   const short = (v: string, n = 28) => (v.length > n ? v.slice(0, n - 1).trimEnd() + '…' : v);
   const shortDate = bookingState.pickupDate.replace(/^(\d+)\s+(\w{3})\w*.*$/, '$1 $2');
+  const hasDateTime = !!bookingState.pickupDate && !!bookingState.pickupTime;
   const destinationSummary =
     currentService === 'city-to-city'
       ? (bookingState.dropoffCity ? short(bookingState.dropoffCity, 20) : undefined)
       : (currentService === 'airport-transfer' || currentService === 'sightseeing-chauffeur')
         ? short(bookingState.destinationAddress, 20)
         : undefined;
-  const dateTimeSummary =
-    currentService === 'airport-transfer'
+  const dateTimeSummary = !hasDateTime
+    ? 'Select date & time'
+    : currentService === 'airport-transfer'
       ? `${shortDate} · ${bookingState.pickupTime} · Departure`
       : currentService === 'day-booking'
       ? `${shortDate} · ${bookingState.pickupTime} · ${bookingState.durationHours} Hours Day`
