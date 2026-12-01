@@ -127,6 +127,10 @@ export default function BookingApp() {
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
 
   const handleContinueToBooking = () => {
+    if (!bookingState.pickupDate || !bookingState.pickupTime) {
+      showToast('Please select a date and time before continuing.');
+      return;
+    }
     if (currentService !== 'airport-transfer' && currentService !== 'city-to-city' && bookingState.durationHours < 4) {
       showToast('Minimum booking duration of 4 hours is required.');
       return;

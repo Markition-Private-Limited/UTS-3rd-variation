@@ -197,17 +197,27 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
     </div>
   );
 
+  const hasDateTime = !!state.pickupDate && !!state.pickupTime;
+  const canContinue = isMinHoursValid && hasDateTime;
+
   const actions = (
-    <button type="button" disabled={!isMinHoursValid} onClick={onContinue}
-      className={`group relative overflow-hidden w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-bold tracking-wide shadow-md flex items-center justify-center border-[1.5px] border-transparent transition-all duration-500 disabled:pointer-events-none ${
-        isMinHoursValid ? 'bg-zinc-950 hover:border-white/30 text-white cursor-pointer' : 'bg-zinc-300 text-zinc-500 cursor-not-allowed'
-      }`}>
-      {isMinHoursValid ? (
-        <PillButtonContent fill="white">Continue to Booking</PillButtonContent>
-      ) : (
-        <span>Continue to Booking</span>
+    <div className="space-y-2">
+      {!hasDateTime && (
+        <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-center">
+          Please select a date and time to continue.
+        </p>
       )}
-    </button>
+      <button type="button" disabled={!canContinue} onClick={onContinue}
+        className={`group relative overflow-hidden w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-bold tracking-wide shadow-md flex items-center justify-center border-[1.5px] border-transparent transition-all duration-500 disabled:pointer-events-none ${
+          canContinue ? 'bg-zinc-950 hover:border-white/30 text-white cursor-pointer' : 'bg-zinc-300 text-zinc-500 cursor-not-allowed'
+        }`}>
+        {canContinue ? (
+          <PillButtonContent fill="white">Continue to Booking</PillButtonContent>
+        ) : (
+          <span>Continue to Booking</span>
+        )}
+      </button>
+    </div>
   );
 
   return (
