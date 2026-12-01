@@ -165,6 +165,10 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
     state.luggageCount === 0 ? 'none' : `${state.luggageCount}-${state.luggageType}`;
   const matchedPreset = LUGGAGE_PRESETS.find((p) => p.key === currentLuggageKey) ?? LUGGAGE_PRESETS[0];
 
+  const passengerOverCapacity = state.passengers > selectedVehicle.passengers;
+  const luggageOverCapacity   = state.luggageCount > selectedVehicle.luggage;
+  const capacityError = passengerOverCapacity || luggageOverCapacity;
+
   const renderPassengersLuggage = (boldHeading: boolean) => (
     <div className="space-y-3">
       <div>
@@ -180,6 +184,11 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
         options={passengerOptions.map((n) => ({ value: n, label: `${n} passenger${n === 1 ? '' : 's'}` }))}
         onChange={(n) => onUpdateState({ passengers: n })}
       />
+      {passengerOverCapacity && (
+        <p className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+          This vehicle fits up to {selectedVehicle.passengers} passenger{selectedVehicle.passengers === 1 ? '' : 's'}. Please choose a larger vehicle or reduce the count.
+        </p>
+      )}
       <SidebarSelect
         label="Luggage"
         value={matchedPreset.key}
@@ -189,16 +198,16 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
           onUpdateState({ luggageCount: preset.count, luggageType: preset.type });
         }}
       />
-      {state.passengers > selectedVehicle.passengers && (
-        <p className="text-[11px] text-amber-700 bg-amber-50 p-1.5 rounded border border-amber-200">
-          Note: {state.passengers} passengers may exceed standard {selectedVehicle.name} seating ({selectedVehicle.passengers}).
+      {luggageOverCapacity && (
+        <p className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+          This vehicle holds up to {selectedVehicle.luggage} bag{selectedVehicle.luggage === 1 ? '' : 's'}. Please choose a larger vehicle or reduce luggage.
         </p>
       )}
     </div>
   );
 
   const hasDateTime = !!state.pickupDate && !!state.pickupTime;
-  const canContinue = isMinHoursValid && hasDateTime;
+  const canContinue = isMinHoursValid && hasDateTime && !capacityError;
 
   const actions = (
     <div className="space-y-2">
