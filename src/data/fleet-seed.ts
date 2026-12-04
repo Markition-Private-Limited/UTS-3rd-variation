@@ -33,18 +33,6 @@ function ratesFor(tier: "Economy" | "Business" | "Business Van" | "First" | "MPV
 
 export const VEHICLES = [
   {
-    slug: "economy-saloon",
-    tier: "Economy",
-    categories: ["Economy saloon"],
-    name: "VW Passat / Kia Niro or similar",
-    description: "Reliable, comfortable saloon travel at an accessible rate — ideal for everyday transfers.",
-    image: "/images/fleet/economy-saloon-vw-passat.png",
-    seats: 4,
-    luggage: 2,
-    rates: ratesFor("Economy"),
-    showInAll: false,
-  },
-  {
     slug: "first-class",
     tier: "First",
     categories: ["First Class"],
@@ -89,6 +77,18 @@ export const VEHICLES = [
     rates: ratesFor("Business"),
   },
   {
+    slug: "economy-saloon",
+    tier: "Economy",
+    categories: ["Economy saloon"],
+    name: "VW Passat / Kia Niro or similar",
+    description: "Reliable, comfortable saloon travel at an accessible rate — ideal for everyday transfers.",
+    image: "/images/fleet/economy-saloon-vw-passat.png",
+    seats: 4,
+    luggage: 2,
+    rates: ratesFor("Economy"),
+    showInAll: false,
+  },
+  {
     slug: "mpv",
     tier: "MPV",
     categories: ["MPV"],
@@ -116,7 +116,7 @@ export const VEHICLES = [
     categories: ["Business Class Van", "Business Class"],
     name: "Mercedes-Benz Vito or similar",
     description: "Large group transfers in a well-appointed van — ideal for families, teams, and events.",
-    image: "/images/fleet/mercedes-vito.webp",
+    image: "/images/fleet/mercedes-vito.png",
     seats: 9,
     luggage: 8,
     rates: ratesFor("Business Van"),

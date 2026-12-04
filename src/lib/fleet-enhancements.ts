@@ -126,6 +126,7 @@ const ENHANCEMENTS: Record<string, Enhancement> = {
       'Dual-zone rear heating and cooling',
       'Professional certified commercial chauffeur',
     ],
+    cardImage: '/images/fleet-cards/business-class-van-1-card.webp',
     image2: '/images/fleet-cards/standard-van-2.webp',
     luggageFolder: 'van',
   },

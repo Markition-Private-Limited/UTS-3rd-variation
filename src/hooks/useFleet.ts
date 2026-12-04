@@ -10,6 +10,20 @@ export type FleetState = {
   error: string | null
 }
 
+const TIER_ORDER: Record<string, number> = {
+  'First':        0,
+  'Business':     1,
+  'Economy':      2,
+  'MPV':          3,
+  '1st class Van': 4,
+  'Business Van': 5,
+  'Standard Van': 6,
+}
+
+function tierPriority(tier: string): number {
+  return TIER_ORDER[tier] ?? 99
+}
+
 export function useFleet(): FleetState {
   const [state, setState] = useState<FleetState>({ vehicles: [], loading: true, error: null })
 
@@ -24,7 +38,8 @@ export function useFleet(): FleetState {
       })
       .then(({ vehicles }) => {
         if (cancelled) return
-        setState({ vehicles: vehicles.map(buildBookingVehicle), loading: false, error: null })
+        const sorted = [...vehicles].sort((a, b) => tierPriority(a.tier) - tierPriority(b.tier))
+        setState({ vehicles: sorted.map(buildBookingVehicle), loading: false, error: null })
       })
       .catch((err: Error) => {
         if (cancelled || err.name === 'AbortError') return

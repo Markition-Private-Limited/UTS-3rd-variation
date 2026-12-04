@@ -38,22 +38,29 @@ export default function BookingApp() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const [bookingState, setBookingState] = useState<BookingState>({
-    serviceType: 'airport-transfer',
-    selectedVehicleId: 'business-class',
-    transferDirection: 'departure',
-    sampleDistanceKm: null,
-    flightNumber: '',
-    airportTerminal: 'Terminal 5 (LHR)',
-    pickupAddress: 'The Langham, 1c Portland Place, London W1B 1JA',
-    destinationAddress: 'Heathrow Airport · Terminal 5 (LHR)',
-    pickupDate: '',
-    pickupTime: '',
-    durationHours: 6,
-    passengers: 1,
-    luggageCount: 0,
-    luggageType: 'carry-on',
-    specialInstructions: '',
+  const [bookingState, setBookingState] = useState<BookingState>(() => {
+    const defaults: BookingState = {
+      serviceType: 'airport-transfer',
+      selectedVehicleId: '',
+      transferDirection: 'departure',
+      sampleDistanceKm: null,
+      flightNumber: '',
+      airportTerminal: 'Terminal 5 (LHR)',
+      pickupAddress: 'The Langham, 1c Portland Place, London W1B 1JA',
+      destinationAddress: 'Heathrow Airport · Terminal 5 (LHR)',
+      pickupDate: '',
+      pickupTime: '',
+      durationHours: 6,
+      passengers: 1,
+      luggageCount: 0,
+      luggageType: 'carry-on',
+      specialInstructions: '',
+    };
+    try {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+      if (saved) return { ...defaults, ...JSON.parse(saved) } as BookingState;
+    } catch { /* ignore */ }
+    return defaults;
   });
 
   // Details entered in the homepage hero panel arrive here pre-filled.
@@ -97,11 +104,22 @@ export default function BookingApp() {
     setBookingState((prev) => ({ ...prev, ...updates }));
   };
 
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bookingState)); } catch { /* ignore */ }
+  }, [bookingState]);
+
   // currentService (driven by the header/hash) is the source of truth —
   // keep the booking state's own serviceType in sync without a syncing effect.
   const derivedState: BookingState = { ...bookingState, serviceType: currentService };
 
   const { vehicles: fleet, loading: fleetLoading, error: fleetError } = useFleet();
+
+  useEffect(() => {
+    if (fleet.length > 0) {
+      setBookingState((prev) => prev.selectedVehicleId ? prev : { ...prev, selectedVehicleId: fleet[0].id });
+    }
+  }, [fleet]);
+
   const selectedVehicle = fleet.find((v) => v.id === bookingState.selectedVehicleId) ?? fleet[0];
 
   const handleSelectVehicle = (id: string) => {

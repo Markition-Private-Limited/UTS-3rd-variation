@@ -22,6 +22,11 @@
   --color-accent-foreground: #ffffff;
   --color-destructive: #ef4444;
   --color-destructive-foreground: #ffffff;
+  --color-card: #171717;
+  --color-card-foreground: #ffffff;
+  --color-muted: #262626;
+  --color-muted-foreground: #a3a3a3;
+  --radius: 0.625rem;
 }
 
 body {
