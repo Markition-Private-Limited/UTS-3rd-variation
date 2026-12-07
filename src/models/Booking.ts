@@ -36,7 +36,8 @@ const BookingSchema = new Schema(
       enum: [
         'airport-transfer',
         'day-booking',
-        'hourly-chauffeur',
+        'one-way-transfer',
+        'hourly-chauffeur', // no longer offered; kept for past bookings
         'fixed-route',
         'city-to-city',
         'sightseeing-chauffeur',
@@ -59,6 +60,7 @@ const BookingSchema = new Schema(
     durationHours: { type: Number, default: null },   // time-based services
     routeSlug:    { type: String, default: '' },      // fixed-route/city-to-city
     distanceKm:   { type: Number, default: null },    // airport-transfer
+    journeyType:  { type: String, enum: ['one-way', 'two-way', ''], default: '' }, // sightseeing
 
     // Passenger
     passengerName:  { type: String, required: true },

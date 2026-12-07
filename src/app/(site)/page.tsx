@@ -13,16 +13,16 @@ export default function Home() {
     <>
       <main data-navbar-theme="light" className="bg-white p-4">
         <HeroSection />
-        <div className="h-16 md:h-24" />
+        <div className="h-8 md:h-[42px]" />
         <Reveal className="-mx-4">
           <AboutSection />
         </Reveal>
       </main>
       <StackingCardsSection />
       <div data-navbar-theme="light" className="bg-white p-4">
-        <div className="h-16 md:h-24" />
+        <div className="h-8 md:h-[42px]" />
         <ServicesSection />
-        <div className="h-16 md:h-24" />
+        <div className="h-8 md:h-[42px]" />
         <Reveal>
           <WhySection />
         </Reveal>

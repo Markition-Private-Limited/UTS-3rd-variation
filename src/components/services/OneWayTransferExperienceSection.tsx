@@ -3,27 +3,27 @@ import { Reveal } from "@/components/ui/reveal";
 const STEPS = [
   {
     index: "01",
-    title: "Make Your Enquiry",
-    body: "Outline the date, starting address, intended duration and destinations on your schedule.",
+    title: "Enter Your Journey",
+    body: "Give the pickup address, destination, date, time and passenger numbers.",
   },
   {
     index: "02",
-    title: "Discuss Your Arrangements",
-    body: "Review the order of stops, appointment times and any passenger or vehicle preferences.",
+    title: "Choose Your Vehicle",
+    body: "Compare vehicle options and prices for your journey.",
   },
   {
     index: "03",
-    title: "Confirm the Details",
-    body: "Check the agreed hire period and itinerary, including the arrangements for your final destination.",
+    title: "Book and Pay",
+    body: "Add your contact details and complete payment securely.",
   },
   {
     index: "04",
     title: "Enjoy Your Journey",
-    body: "Travel between the agreed stops with a professional chauffeur and a clear plan for your time.",
+    body: "Travel directly to your destination with a professional chauffeur.",
   },
 ];
 
-export function HourlyChauffeurExperienceSection() {
+export function OneWayTransferExperienceSection() {
   return (
     <Reveal>
     <section className="bg-white px-6 py-14 sm:px-10 lg:px-16 lg:py-20">

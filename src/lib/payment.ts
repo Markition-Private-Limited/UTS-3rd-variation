@@ -19,6 +19,7 @@ export async function createPaymentIntent(params: {
     currency: params.currency.toLowerCase(),
     metadata: params.bookingRef ? { bookingRef: params.bookingRef } : {},
     automatic_payment_methods: { enabled: true },
+    excluded_payment_method_types: ['revolut_pay'],
   })
   if (!pi.client_secret) throw new Error('Stripe did not return a client_secret')
   return { clientSecret: pi.client_secret, paymentIntentId: pi.id }

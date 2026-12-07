@@ -6,7 +6,7 @@ import { useInView } from "@/hooks/useInView";
 import DotsNav from "@/components/ui/DotsNav";
 
 type Rate = {
-  service: "Airport Transfer" | "Day Booking" | "Hourly Chauffeur" | "City to City";
+  service: "Airport Transfer" | "One Way Transfer" | "Day Booking" | "Hourly Chauffeur" | "City to City";
   amount: number | null;
   unit: "per_km" | "per_hour" | "per_hour_min_4hr" | "tbd";
   notes: string;
@@ -30,6 +30,13 @@ function formatRate(rate: Rate | undefined): { label: string; value: string } | 
   const unitLabel =
     rate.unit === "per_km" ? "per KM" : rate.unit === "per_hour_min_4hr" ? "per hr (4hr min)" : "per hr";
   return { label: rate.service, value: `£${rate.amount.toFixed(2)} ${unitLabel}` };
+}
+
+// One Way Transfer is charged at the Airport per-km rate; the hourly row is not listed.
+function withOneWay(rates: Rate[]): Rate[] {
+  const airport = rates.find((r) => r.service === "Airport Transfer");
+  const others = rates.filter((r) => r.service !== "Hourly Chauffeur" && r !== airport);
+  return airport ? [airport, { ...airport, service: "One Way Transfer" }, ...others] : others;
 }
 
 const AMENITIES = [
@@ -155,13 +162,13 @@ export function FleetSection() {
       id="fleet"
       data-navbar-theme="light"
       ref={ref}
-      className={`bg-white px-8 py-16 transition-all duration-700 ease-out ${
+      className={`bg-white px-8 py-[42px] transition-all duration-700 ease-out ${
         isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
       }`}
     >
       <div>
       {/* Header */}
-      <div className="mb-14 flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
+      <div className="mb-8 flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
         <div>
           <span className="ml-3 block text-xs font-medium tracking-[0.3em] text-neutral-400">
             OUR FLEET
@@ -297,7 +304,7 @@ export function FleetSection() {
 
                 {/* Pricing */}
                 <div className="flex flex-col gap-2">
-                  {(car.rates ?? [])
+                  {withOneWay(car.rates ?? [])
                     .map(formatRate)
                     .filter((p): p is { label: string; value: string } => p !== null)
                     .map((p) => (

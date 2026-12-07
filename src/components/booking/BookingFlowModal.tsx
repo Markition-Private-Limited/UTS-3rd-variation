@@ -419,6 +419,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
     distanceKm: state.sampleDistanceKm ?? undefined,
     durationHours: state.durationHours,
     flatFare: state.flatFare,
+    twoWay: state.serviceType === 'sightseeing-chauffeur' && state.journeyType === 'two-way',
   });
 
   const validateContact = () => {
@@ -439,16 +440,17 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({ isOpen, onCl
       serviceType: state.serviceType,
       vehicleSlug: vehicle.id,
       pickup: state.pickupAddress,
-      dropoff: state.destinationAddress?.trim() || (state.serviceType !== 'sightseeing-chauffeur' ? state.pickupAddress : ''),
+      dropoff: state.destinationAddress?.trim() || (state.serviceType !== 'sightseeing-chauffeur' && state.serviceType !== 'one-way-transfer' ? state.pickupAddress : ''),
       date: displayDateToIso(state.pickupDate),
       time: state.pickupTime,
       flightNumber: state.flightNumber || undefined,
-      tripType: state.transferDirection || undefined,
+      tripType: state.serviceType === 'airport-transfer' ? state.transferDirection : undefined,
       durationHours:
-        state.serviceType === 'day-booking' || state.serviceType === 'hourly-chauffeur' || state.serviceType === 'sightseeing-chauffeur'
+        state.serviceType === 'day-booking' || state.serviceType === 'sightseeing-chauffeur'
           ? state.durationHours
           : undefined,
       routeSlug: state.serviceType === 'city-to-city' ? state.routeSlug : undefined,
+      journeyType: state.serviceType === 'sightseeing-chauffeur' ? state.journeyType : undefined,
       passengerName: contact.name,
       passengerEmail: contact.email,
       passengerPhone: contact.phone,

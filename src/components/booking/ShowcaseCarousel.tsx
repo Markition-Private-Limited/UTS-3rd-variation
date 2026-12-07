@@ -35,30 +35,30 @@ export const ShowcaseCarousel: React.FC<ShowcaseCarouselProps> = ({ serviceType,
         subtext: 'From early meetings in the City to afternoon appointments in Mayfair, enjoy the convenience of a private chauffeur who stays with your schedule throughout the booked period.',
       },
     ],
-    'hourly-chauffeur': [
+    'one-way-transfer': [
       {
         image: '/booking/images/uts_hourly_hero_1793099460597.jpg',
-        caption: 'Bespoke chauffeur travel, precisely on your personal schedule.',
-        subtext: `From private boutique shopping on Bond Street to fine dining in Mayfair, experience seamless hourly chauffeur freedom with wait-and-return flexibility.`,
+        caption: 'A direct, private journey from door to door.',
+        subtext: 'Travel from one address to another anywhere in the UK with a professional chauffeur.',
       },
       {
         image: selectedVehicle.image2 || selectedVehicle.image,
-        caption: 'London, on your terms.',
-        heading: 'More Freedom in Every Hour.',
-        subtext: 'From back-to-back appointments to an afternoon exploring the capital, enjoy a private chauffeur experience designed around your plans.',
+        caption: 'Point to point, in comfort.',
+        heading: 'One Journey. Door to Door.',
+        subtext: 'Tell us where to collect you and where you are going. Your chauffeur takes you there directly.',
       },
     ],
     'sightseeing-chauffeur': [
       {
         image: '/booking/images/uts_airport_hero_v3.webp',
-        caption: "London's landmarks, at an unhurried, elevated pace.",
-        subtext: "Discover London's most iconic sights with a knowledgeable private chauffeur. From the Tower of London to Buckingham Palace, every stop is seamlessly arranged.",
+        caption: 'Famous landmarks, at an unhurried pace.',
+        subtext: 'Discover iconic sights with a private chauffeur, with every stop seamlessly arranged.',
       },
       {
         image: selectedVehicle.image2 || selectedVehicle.image,
         caption: `Arrive at every landmark in the ${selectedVehicle.name}.`,
-        heading: 'Your Private London Tour.',
-        subtext: "No queues, no itinerary stress — just a composed, premium experience across the city's most celebrated destinations.",
+        heading: 'Your Private Tour.',
+        subtext: 'No queues, no itinerary stress, just a composed, premium experience across your chosen destinations.',
       },
     ],
     'city-to-city': [

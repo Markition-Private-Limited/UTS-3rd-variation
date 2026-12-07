@@ -23,8 +23,13 @@ function FlagImg({ iso2 }: { iso2: string }) {
   );
 }
 
-export function PhoneFieldClient() {
-  const [phoneVal, setPhoneVal] = useState("+44");
+interface PhoneFieldClientProps {
+  value?: string;
+  onChange?: (phone: string) => void;
+}
+
+export function PhoneFieldClient({ value, onChange }: PhoneFieldClientProps = {}) {
+  const [phoneVal, setPhoneVal] = useState(value ?? "+44");
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -34,7 +39,7 @@ export function PhoneFieldClient() {
     usePhoneInput({
       defaultCountry: "gb",
       value: phoneVal,
-      onChange: ({ phone }) => setPhoneVal(phone),
+      onChange: ({ phone }) => { setPhoneVal(phone); onChange?.(phone); },
     });
 
   const filtered = ALL_COUNTRIES.filter(
@@ -105,6 +110,19 @@ export function PhoneFieldClient() {
           ref={inputRef}
           value={inputValue}
           onChange={handlePhoneValueChange}
+          onKeyDown={(e) => {
+            const input = e.currentTarget;
+            const minLen = 1 + country.dialCode.length; // e.g. "+44" = 3
+            const selStart = input.selectionStart ?? 0;
+            const selEnd = input.selectionEnd ?? 0;
+            if (e.key === "Backspace" && selStart <= minLen && selStart === selEnd) {
+              e.preventDefault();
+            } else if (e.key === "Delete" && selStart < minLen) {
+              e.preventDefault();
+            } else if ((e.key === "Backspace" || e.key === "Delete") && selStart < minLen && selEnd > selStart) {
+              e.preventDefault();
+            }
+          }}
           placeholder="Phone number"
           type="tel"
           className="react-international-phone-input"

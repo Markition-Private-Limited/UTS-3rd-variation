@@ -8,6 +8,8 @@ export type ApiVehicle = {
   name: string
   description: string
   image: string
+  image2?: string
+  cardImage?: string
   seats: number
   luggage: number
   showInAll: boolean
@@ -20,8 +22,6 @@ type Enhancement = {
   categoryName?: string
   modelExample?: string
   features?: string[]
-  image2?: string
-  cardImage?: string
   luggageFolder?: string
 }
 
@@ -35,8 +35,6 @@ const ENHANCEMENTS: Record<string, Enhancement> = {
       'Punctual professional driver',
       'Direct routing with luggage assistance',
     ],
-    cardImage: '/images/fleet-cards/economy-saloon-1-card.webp',
-    image2: '/images/fleet-cards/economy-saloon-2.webp',
     luggageFolder: 'economy-saloon',
   },
   'business-class': {
@@ -48,8 +46,6 @@ const ENHANCEMENTS: Record<string, Enhancement> = {
       'Immaculately maintained executive saloon',
       'Discreet and courteous professional chauffeur',
     ],
-    cardImage: '/images/fleet-cards/business-class-1-card.webp',
-    image2: '/images/fleet-cards/business-class-2.webp',
     luggageFolder: 'business-class',
   },
   'business-class-bmw-5-series': {
@@ -61,8 +57,6 @@ const ENHANCEMENTS: Record<string, Enhancement> = {
       'Immaculately maintained executive saloon',
       'Discreet and courteous professional chauffeur',
     ],
-    cardImage: '/images/fleet-cards/business-class-1-card.webp',
-    image2: '/images/fleet-cards/business-class-2.webp',
     luggageFolder: 'business-class',
   },
   'first-class': {
@@ -74,8 +68,6 @@ const ENHANCEMENTS: Record<string, Enhancement> = {
       'Chauffeur protocol with umbrella service',
       'Premium refreshments and hot towel service',
     ],
-    cardImage: '/images/fleet-cards/first-class-1-card.webp',
-    image2: '/images/fleet-cards/first-class-2.webp',
     luggageFolder: 'first-class',
   },
   'first-class-bmw-i7': {
@@ -87,8 +79,6 @@ const ENHANCEMENTS: Record<string, Enhancement> = {
       'Chauffeur protocol with umbrella service',
       'Premium refreshments and hot towel service',
     ],
-    cardImage: '/images/fleet-cards/first-class-1-card.webp',
-    image2: '/images/fleet-cards/first-class-2.webp',
     luggageFolder: 'first-class',
   },
   mpv: {
@@ -100,8 +90,6 @@ const ENHANCEMENTS: Record<string, Enhancement> = {
       'Sliding passenger side doors for easy access',
       'Professional chauffeur and route coordination',
     ],
-    cardImage: '/images/fleet-cards/mpv-1-card.webp',
-    image2: '/images/fleet-cards/mpv-2.webp',
     luggageFolder: 'mpv',
   },
   'first-class-van': {
@@ -113,8 +101,6 @@ const ENHANCEMENTS: Record<string, Enhancement> = {
       'Generous luggage compartment for up to 6 cases',
       'Privacy glass and dedicated rear passenger climate',
     ],
-    cardImage: '/images/fleet-cards/first-class-van-1-card.webp',
-    image2: '/images/fleet-cards/first-class-van-2.webp',
     luggageFolder: 'first-class-van',
   },
   'business-class-van': {
@@ -126,8 +112,6 @@ const ENHANCEMENTS: Record<string, Enhancement> = {
       'Dual-zone rear heating and cooling',
       'Professional certified commercial chauffeur',
     ],
-    cardImage: '/images/fleet-cards/business-class-van-1-card.webp',
-    image2: '/images/fleet-cards/standard-van-2.webp',
     luggageFolder: 'van',
   },
   'standard-van': {
@@ -139,8 +123,6 @@ const ENHANCEMENTS: Record<string, Enhancement> = {
       'Clean, comfortable passenger cabin',
       'Experienced London chauffeur',
     ],
-    cardImage: '/images/fleet-cards/standard-van-1-card.webp',
-    image2: '/images/fleet-cards/standard-van-2.webp',
     luggageFolder: 'standard-van',
   },
 }
@@ -155,8 +137,8 @@ export function buildBookingVehicle(v: ApiVehicle): Vehicle {
     passengers: v.seats,
     luggage: v.luggage,
     image: v.image,
-    image2: enh.image2 ?? v.image,
-    cardImage: enh.cardImage,
+    image2: v.image2 || v.image,
+    cardImage: v.cardImage,
     description: v.description,
     features: enh.features ?? [],
     airportRateKm: v.airportRateKm,

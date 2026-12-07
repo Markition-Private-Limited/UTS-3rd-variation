@@ -3,7 +3,7 @@ import { calculateBookingPrice } from '@/lib/booking-price'
 import type { ServiceType } from '@/lib/booking-validation'
 
 const VALID: ServiceType[] = [
-  'airport-transfer', 'day-booking', 'hourly-chauffeur',
+  'airport-transfer', 'day-booking', 'one-way-transfer',
   'fixed-route', 'city-to-city', 'sightseeing-chauffeur',
 ]
 

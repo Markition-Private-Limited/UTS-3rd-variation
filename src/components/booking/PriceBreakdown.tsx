@@ -13,6 +13,7 @@ interface PriceBreakdownProps {
   distanceKm?: number;
   durationHours: number;
   flatFare?: number;
+  twoWay?: boolean;
 }
 
 export const PriceBreakdown: React.FC<PriceBreakdownProps> = ({
@@ -21,8 +22,9 @@ export const PriceBreakdown: React.FC<PriceBreakdownProps> = ({
   distanceKm,
   durationHours,
   flatFare,
+  twoWay,
 }) => {
-  const calculation = calculatePrice(serviceType, selectedVehicle, { distanceKm, durationHours, flatFare });
+  const calculation = calculatePrice(serviceType, selectedVehicle, { distanceKm, durationHours, flatFare, twoWay });
 
   const [activeTaxes, setActiveTaxes] = useState<ActiveTax[]>([]);
 
@@ -54,7 +56,7 @@ export const PriceBreakdown: React.FC<PriceBreakdownProps> = ({
       </div>
 
       <div className="bg-white border border-zinc-200/90 rounded-2xl p-5 sm:p-6 shadow-sm mb-6 divide-y divide-zinc-100">
-        {serviceType === 'airport-transfer' && (
+        {(serviceType === 'airport-transfer' || serviceType === 'one-way-transfer') && (
           <>
             <div className="py-3 flex items-center justify-between text-sm">
               <span className="text-zinc-600 font-normal">{selectedVehicle.name} base fare</span>
@@ -100,11 +102,11 @@ export const PriceBreakdown: React.FC<PriceBreakdownProps> = ({
           </>
         )}
 
-        {(serviceType === 'day-booking' || serviceType === 'hourly-chauffeur') && (
+        {(serviceType === 'day-booking' || serviceType === 'sightseeing-chauffeur') && (
           <>
             <div className="py-3 flex items-center justify-between text-sm">
               <span className="text-zinc-600 font-normal">
-                {serviceType === 'day-booking' ? 'Day Chauffeur' : 'Hourly Chauffeur'} Base Fare ({durationHours} hours)
+                {serviceType === 'day-booking' ? 'Day Chauffeur' : 'Sightseeing Chauffeur'} Base Fare ({durationHours} hours{twoWay ? ' × 2, two way' : ''})
               </span>
               <span className="font-semibold text-zinc-900">
                 {calculation.baseFare !== null ? `£${calculation.baseFare.toFixed(2)}` : 'To be confirmed'}

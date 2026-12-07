@@ -39,6 +39,10 @@ export const VEHICLES = [
     name: "Mercedes-Benz S-Class / BMW i7 or similar",
     description: "The pinnacle of luxury chauffeur travel — effortless elegance and superior comfort for every occasion.",
     image: "/images/fleet/s-class-collection.png",
+
+    image2: "/images/fleet-cards/first-class-2.webp",
+
+    cardImage: "/images/fleet-cards/first-class-1-card.webp",
     seats: 4,
     luggage: 3,
     rates: ratesFor("First"),
@@ -50,6 +54,10 @@ export const VEHICLES = [
     name: "BMW i7 / Mercedes-Benz S-Class or similar",
     description: "The pinnacle of luxury chauffeur travel — effortless elegance and superior comfort for every occasion.",
     image: "/images/fleet/first-class-bmw-i7-v5.png",
+
+    image2: "/images/fleet-cards/first-class-2.webp",
+
+    cardImage: "/images/fleet-cards/first-class-1-card.webp",
     seats: 4,
     luggage: 3,
     rates: ratesFor("First"),
@@ -61,6 +69,10 @@ export const VEHICLES = [
     name: "BMW 5 Series / Mercedes-Benz E-Class or similar",
     description: "Premium business travel in refined comfort, perfect for corporate clients and professional journeys.",
     image: "/images/fleet/business-class-bmw-5-series-v5.png",
+
+    image2: "/images/fleet-cards/business-class-2.webp",
+
+    cardImage: "/images/fleet-cards/business-class-1-card.webp",
     seats: 4,
     luggage: 3,
     rates: ratesFor("Business"),
@@ -72,6 +84,10 @@ export const VEHICLES = [
     name: "Mercedes-Benz E-Class / BMW 5 Series or similar",
     description: "Premium business travel in refined comfort, perfect for corporate clients and professional journeys.",
     image: "/images/fleet/business-class-mercedes-e-class.png",
+
+    image2: "/images/fleet-cards/business-class-2.webp",
+
+    cardImage: "/images/fleet-cards/business-class-1-card.webp",
     seats: 4,
     luggage: 3,
     rates: ratesFor("Business"),
@@ -83,6 +99,10 @@ export const VEHICLES = [
     name: "VW Passat / Kia Niro or similar",
     description: "Reliable, comfortable saloon travel at an accessible rate — ideal for everyday transfers.",
     image: "/images/fleet/economy-saloon-vw-passat.png",
+
+    image2: "/images/fleet-cards/economy-saloon-2.webp",
+
+    cardImage: "/images/fleet-cards/economy-saloon-1-card.webp",
     seats: 4,
     luggage: 2,
     rates: ratesFor("Economy"),
@@ -95,6 +115,10 @@ export const VEHICLES = [
     name: "VW Sharan / Ford Galaxy or similar",
     description: "Versatile multi-purpose vehicle combining flexibility and comfort for groups of up to 7 passengers.",
     image: "/images/fleet/mpv-vw-sharan.png",
+
+    image2: "/images/fleet-cards/mpv-2.webp",
+
+    cardImage: "/images/fleet-cards/mpv-1-card.webp",
     seats: 7,
     luggage: 5,
     rates: ratesFor("MPV"),
@@ -106,6 +130,10 @@ export const VEHICLES = [
     name: "Mercedes-Benz V-Class or similar",
     description: "Spacious first-class van travel for groups seeking luxury, privacy, and ample luggage capacity.",
     image: "/images/fleet/first-class-van-mercedes-v-class.png",
+
+    image2: "/images/fleet-cards/first-class-van-2.webp",
+
+    cardImage: "/images/fleet-cards/first-class-van-1-card.webp",
     seats: 6,
     luggage: 6,
     rates: ratesFor("1st class Van"),
@@ -117,6 +145,10 @@ export const VEHICLES = [
     name: "Mercedes-Benz Vito or similar",
     description: "Large group transfers in a well-appointed van — ideal for families, teams, and events.",
     image: "/images/fleet/mercedes-vito.png",
+
+    image2: "/images/fleet-cards/business-class-van-2.webp",
+
+    cardImage: "/images/fleet-cards/business-class-van-1-card.webp",
     seats: 9,
     luggage: 8,
     rates: ratesFor("Business Van"),
@@ -128,6 +160,10 @@ export const VEHICLES = [
     name: "Hyundai i800 / VW Transporter or similar",
     description: "Reliable and spacious standard van for larger groups and extended luggage requirements.",
     image: "/images/fleet/standard-van-hyundai-i800.png",
+
+    image2: "/images/fleet-cards/standard-van-2.webp",
+
+    cardImage: "/images/fleet-cards/standard-van-1-card.webp",
     seats: 8,
     luggage: 8,
     rates: ratesFor("Standard Van"),

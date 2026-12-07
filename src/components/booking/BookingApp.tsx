@@ -11,7 +11,7 @@ import { FooterSection } from '@/components/footer/FooterSection';
 import { BookingFlowModal } from '@/components/booking/BookingFlowModal';
 import { AirportTransferPage } from '@/components/booking/pages/AirportTransferPage';
 import { DayBookingPage } from '@/components/booking/pages/DayBookingPage';
-import { HourlyChauffeurPage } from '@/components/booking/pages/HourlyChauffeurPage';
+import { OneWayTransferPage } from '@/components/booking/pages/OneWayTransferPage';
 import { SightseeingChauffeurPage } from '@/components/booking/pages/SightseeingChauffeurPage';
 import { CityToCityPage } from '@/components/booking/pages/CityToCityPage';
 
@@ -23,7 +23,7 @@ export default function BookingApp() {
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#/', '').replace('#', '');
-      if (hash === 'day-booking' || hash === 'hourly-chauffeur' || hash === 'airport-transfer' || hash === 'sightseeing-chauffeur' || hash === 'city-to-city') {
+      if (hash === 'day-booking' || hash === 'one-way-transfer' || hash === 'airport-transfer' || hash === 'sightseeing-chauffeur' || hash === 'city-to-city') {
         setCurrentService(hash as ServiceType);
       }
     };
@@ -34,6 +34,7 @@ export default function BookingApp() {
 
   const handleServiceChange = (service: ServiceType) => {
     setCurrentService(service);
+    setBookingState((prev) => ({ ...prev, selectedVehicleId: '' }));
     window.location.hash = `#/${service}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -51,6 +52,7 @@ export default function BookingApp() {
       pickupDate: '',
       pickupTime: '',
       durationHours: 6,
+      journeyType: 'one-way',
       passengers: 1,
       luggageCount: 0,
       luggageType: 'carry-on',
@@ -58,7 +60,7 @@ export default function BookingApp() {
     };
     try {
       const saved = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
-      if (saved) return { ...defaults, ...JSON.parse(saved) } as BookingState;
+      if (saved) return { ...defaults, ...JSON.parse(saved), selectedVehicleId: '' } as BookingState;
     } catch { /* ignore */ }
     return defaults;
   });
@@ -72,7 +74,7 @@ export default function BookingApp() {
       const d = JSON.parse(raw) as BookingDraft;
       const service: ServiceType | null =
         d.service === 'day' ? 'day-booking'
-        : d.service === 'hourly' ? 'hourly-chauffeur'
+        : d.service === 'one-way' ? 'one-way-transfer'
         : d.service === 'transfer' ? 'airport-transfer'
         : d.service === 'sightseeing' ? 'sightseeing-chauffeur'
         : d.service === 'city-to-city' ? 'city-to-city'
@@ -91,6 +93,7 @@ export default function BookingApp() {
         pickupTime: d.time || prev.pickupTime,
         passengers: d.passengers || prev.passengers,
         durationHours: d.duration || prev.durationHours,
+        journeyType: d.journeyType ?? 'one-way',
         routeSlug: d.routeSlug,
         pickupCity: d.pickupCity,
         dropoffCity: d.dropoffCity,
@@ -100,27 +103,45 @@ export default function BookingApp() {
     }
   }, []);
 
-  const updateBookingState = (updates: Partial<BookingState>) => {
-    setBookingState((prev) => ({ ...prev, ...updates }));
-  };
-
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bookingState)); } catch { /* ignore */ }
   }, [bookingState]);
 
   // currentService (driven by the header/hash) is the source of truth —
   // keep the booking state's own serviceType in sync without a syncing effect.
-  const derivedState: BookingState = { ...bookingState, serviceType: currentService };
-
   const { vehicles: fleet, loading: fleetLoading, error: fleetError } = useFleet();
 
-  useEffect(() => {
-    if (fleet.length > 0) {
-      setBookingState((prev) => prev.selectedVehicleId ? prev : { ...prev, selectedVehicleId: fleet[0].id });
-    }
-  }, [fleet]);
+  const maxSeats = Math.max(0, ...fleet.map((v) => v.passengers));
+  const [capacityNotice, setCapacityNotice] = useState<number | null>(null);
 
-  const selectedVehicle = fleet.find((v) => v.id === bookingState.selectedVehicleId) ?? fleet[0];
+  // A new passenger count changes the list, so selection returns to the first vehicle.
+  const updateBookingState = (updates: Partial<BookingState>) => {
+    const next = { ...updates };
+    if (next.passengers !== undefined && maxSeats > 0 && next.passengers > maxSeats) {
+      setCapacityNotice(next.passengers);
+      delete next.passengers;
+    }
+    setBookingState((prev) => ({
+      ...prev,
+      ...next,
+      ...(next.passengers !== undefined && next.passengers !== prev.passengers ? { selectedVehicleId: '' } : {}),
+    }));
+  };
+
+  // Counts arriving from the homepage or saved storage can also be too high.
+  useEffect(() => {
+    if (maxSeats > 0 && bookingState.passengers > maxSeats) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- corrects values restored from storage
+      setCapacityNotice(bookingState.passengers);
+      setBookingState((prev) => ({ ...prev, passengers: maxSeats, selectedVehicleId: '' }));
+    }
+  }, [maxSeats, bookingState.passengers]);
+
+  const suitableFleet = fleet.filter((v) => v.passengers >= bookingState.passengers);
+  const selectedVehicle = suitableFleet.find((v) => v.id === bookingState.selectedVehicleId) ?? suitableFleet[0];
+  const pageState = { ...bookingState, selectedVehicleId: selectedVehicle?.id ?? '' };
+
+  const derivedState: BookingState = { ...pageState, serviceType: currentService };
 
   const handleSelectVehicle = (id: string) => {
     updateBookingState({ selectedVehicleId: id });
@@ -149,8 +170,12 @@ export default function BookingApp() {
       showToast('Please select a date and time before continuing.');
       return;
     }
-    if (currentService !== 'airport-transfer' && currentService !== 'city-to-city' && bookingState.durationHours < 4) {
+    if (currentService !== 'airport-transfer' && currentService !== 'one-way-transfer' && currentService !== 'city-to-city' && bookingState.durationHours < 4) {
       showToast('Minimum booking duration of 4 hours is required.');
+      return;
+    }
+    if (currentService === 'one-way-transfer' && !bookingState.destinationAddress.trim()) {
+      showToast('Drop-off location is required for One Way Transfer.');
       return;
     }
     if (currentService === 'sightseeing-chauffeur' && !bookingState.destinationAddress.trim()) {
@@ -166,7 +191,7 @@ export default function BookingApp() {
   const destinationSummary =
     currentService === 'city-to-city'
       ? (bookingState.dropoffCity ? short(bookingState.dropoffCity, 20) : undefined)
-      : (currentService === 'airport-transfer' || currentService === 'sightseeing-chauffeur')
+      : (currentService === 'airport-transfer' || currentService === 'one-way-transfer' || currentService === 'sightseeing-chauffeur')
         ? short(bookingState.destinationAddress, 20)
         : undefined;
   const dateTimeSummary = !hasDateTime
@@ -176,10 +201,10 @@ export default function BookingApp() {
       : currentService === 'day-booking'
       ? `${shortDate} · ${bookingState.pickupTime} · ${bookingState.durationHours} Hours Day`
       : currentService === 'sightseeing-chauffeur'
-      ? `${shortDate} · ${bookingState.pickupTime} · ${bookingState.durationHours} hrs Sightseeing`
+      ? `${shortDate} · ${bookingState.pickupTime} · ${bookingState.durationHours} hrs Sightseeing · ${bookingState.journeyType === 'two-way' ? 'Two Way' : 'One Way'}`
       : currentService === 'city-to-city'
       ? `${shortDate} · ${bookingState.pickupTime} · City to City`
-      : `${shortDate} · ${bookingState.pickupTime} · ${bookingState.durationHours} Hours Hourly`;
+      : `${shortDate} · ${bookingState.pickupTime} · One Way`;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#fcfcfc] text-[#111113]">
@@ -206,6 +231,7 @@ export default function BookingApp() {
         pickupTime={bookingState.pickupTime}
         transferDirection={bookingState.transferDirection}
         durationHours={bookingState.durationHours}
+        journeyType={bookingState.journeyType}
         passengers={bookingState.passengers}
         pickupCity={bookingState.pickupCity}
         dropoffCity={bookingState.dropoffCity}
@@ -237,23 +263,23 @@ export default function BookingApp() {
             <>
               <div className="flex-1 pt-6 sm:pt-10 min-w-0">
                 {currentService === 'airport-transfer' && (
-                  <AirportTransferPage state={bookingState} fleet={fleet} selectedVehicle={selectedVehicle}
+                  <AirportTransferPage state={pageState} fleet={suitableFleet} selectedVehicle={selectedVehicle}
                     onSelectVehicle={handleSelectVehicle} onUpdateState={updateBookingState} />
                 )}
                 {currentService === 'day-booking' && (
-                  <DayBookingPage state={bookingState} fleet={fleet} selectedVehicle={selectedVehicle}
+                  <DayBookingPage state={pageState} fleet={suitableFleet} selectedVehicle={selectedVehicle}
                     onSelectVehicle={handleSelectVehicle} onUpdateState={updateBookingState} />
                 )}
-                {currentService === 'hourly-chauffeur' && (
-                  <HourlyChauffeurPage state={bookingState} fleet={fleet} selectedVehicle={selectedVehicle}
+                {currentService === 'one-way-transfer' && (
+                  <OneWayTransferPage state={pageState} fleet={suitableFleet} selectedVehicle={selectedVehicle}
                     onSelectVehicle={handleSelectVehicle} onUpdateState={updateBookingState} />
                 )}
                 {currentService === 'sightseeing-chauffeur' && (
-                  <SightseeingChauffeurPage state={bookingState} fleet={fleet} selectedVehicle={selectedVehicle}
+                  <SightseeingChauffeurPage state={pageState} fleet={suitableFleet} selectedVehicle={selectedVehicle}
                     onSelectVehicle={handleSelectVehicle} onUpdateState={updateBookingState} />
                 )}
                 {currentService === 'city-to-city' && (
-                  <CityToCityPage state={bookingState} fleet={fleet} selectedVehicle={selectedVehicle}
+                  <CityToCityPage state={pageState} fleet={suitableFleet} selectedVehicle={selectedVehicle}
                     onSelectVehicle={handleSelectVehicle} onUpdateState={updateBookingState} />
                 )}
               </div>
@@ -265,6 +291,20 @@ export default function BookingApp() {
           ) : null}
         </div>
       </main>
+
+      {capacityNotice !== null && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 px-4" onClick={() => setCapacityNotice(null)}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="capacity-title" onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl">
+            <h2 id="capacity-title" className="text-lg font-semibold text-zinc-950">{capacityNotice} passengers is too many for one vehicle</h2>
+            <p className="mt-2 text-sm text-zinc-600">Our largest vehicle seats {maxSeats}. For a bigger group, please contact UTS and we will arrange it.</p>
+            <button type="button" autoFocus onClick={() => setCapacityNotice(null)}
+              className="mt-5 w-full rounded-full bg-zinc-950 py-3 text-xs font-bold text-white hover:bg-zinc-800">
+              OK
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="bg-white p-4">
         <FooterSection />

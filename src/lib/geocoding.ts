@@ -97,3 +97,21 @@ export async function isInRegion(address: string, regionKey: RegionKey): Promise
   }
   return { inRegion: true, latLng }
 }
+
+// True when the address resolves to a place in the United Kingdom. Uses the
+// geocoder's country code, since a bounding box would also take in Ireland.
+export async function isInUk(address: string): Promise<boolean> {
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY
+  if (!apiKey) throw new Error('GOOGLE_MAPS_API_KEY is not set')
+
+  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&region=gb&key=${apiKey}`
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`Geocoding HTTP ${res.status} for address: ${address}`)
+  const data = (await res.json()) as {
+    status: string
+    results: Array<{ address_components: Array<{ short_name: string; types: string[] }> }>
+  }
+  if (data.status === 'ZERO_RESULTS') return false
+  if (data.status !== 'OK') throw new Error(`Geocoding failed (${data.status}) for address: ${address}`)
+  return data.results[0].address_components.some((c) => c.types.includes('country') && c.short_name === 'GB')
+}

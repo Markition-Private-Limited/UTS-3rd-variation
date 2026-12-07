@@ -22,6 +22,7 @@ type ConfirmBody = {
   tripType?: 'departure' | 'arrival'
   durationHours?: number
   routeSlug?: string
+  journeyType?: 'one-way' | 'two-way'
   passengerName: string
   passengerEmail: string
   passengerPhone: string
@@ -33,7 +34,7 @@ type ConfirmBody = {
 const VALID_SERVICE_TYPES: ServiceType[] = [
   'airport-transfer',
   'day-booking',
-  'hourly-chauffeur',
+  'one-way-transfer',
   'fixed-route',
   'city-to-city',
   'sightseeing-chauffeur',
@@ -85,7 +86,7 @@ export async function POST(req: NextRequest) {
   if (typeof luggageCount !== 'number' || luggageCount < 0) return bad('luggageCount must be ≥ 0.')
 
   if (
-    (serviceType === 'day-booking' || serviceType === 'hourly-chauffeur' || serviceType === 'sightseeing-chauffeur') &&
+    (serviceType === 'day-booking' || serviceType === 'sightseeing-chauffeur') &&
     (typeof body.durationHours !== 'number' || body.durationHours < 1)
   ) {
     return bad('durationHours is required for time-based services.')
@@ -130,6 +131,7 @@ export async function POST(req: NextRequest) {
     dropoff,
     durationHours: body.durationHours,
     routeSlug: body.routeSlug,
+    journeyType: body.journeyType,
   })
   if (!priceResult.ok) return bad(priceResult.reason, 422)
 
@@ -149,6 +151,7 @@ export async function POST(req: NextRequest) {
     tripType: body.tripType ?? '',
     durationHours: body.durationHours ?? null,
     routeSlug: body.routeSlug ?? '',
+    journeyType: serviceType === 'sightseeing-chauffeur' ? (body.journeyType === 'two-way' ? 'two-way' : 'one-way') : '',
     distanceKm: priceResult.distanceKm ?? null,
     passengerName,
     passengerEmail,
@@ -171,6 +174,7 @@ export async function POST(req: NextRequest) {
       passengerEmail: booking.passengerEmail,
       vehicleName: booking.vehicleName,
       serviceType: booking.serviceType,
+      journeyType: booking.journeyType,
       pickup: booking.pickup,
       dropoff: booking.dropoff,
       date: booking.date,
@@ -187,6 +191,7 @@ export async function POST(req: NextRequest) {
       passengerEmail: booking.passengerEmail,
       vehicleName: booking.vehicleName,
       serviceType: booking.serviceType,
+      journeyType: booking.journeyType,
       pickup: booking.pickup,
       dropoff: booking.dropoff,
       date: booking.date,

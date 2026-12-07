@@ -40,13 +40,13 @@ const SERVICES = [
   },
   {
     index: "04",
-    label: "HOURLY CHAUFFEUR",
-    badge: "Hourly",
+    label: "ONE WAY TRANSFER",
+    badge: "One Way",
     title: "Your Time, Your Terms.",
     description:
-      "Book a dedicated chauffeur by the hour for meetings, events, or wherever the day takes you.",
+      "Book a chauffeur from point A to point B, anywhere in the UK.",
     src: "/services/hourly-chauffer.jpg",
-    href: "/services/hourly-chauffeur",
+    href: "/services/one-way-transfer",
   },
   {
     index: "05",
@@ -241,7 +241,7 @@ export function ServicesSection() {
       style={{ background: "linear-gradient(235.26deg, #595959 0%, #1F1F1F 17.5%)" }}
     >
       <div className="relative">
-        <div className="relative mb-6 flex flex-col items-start justify-between gap-6 px-5 sm:px-10 pt-14 md:flex-row md:items-end">
+        <div className="relative mb-6 flex flex-col items-start justify-between gap-6 px-5 sm:px-10 pt-10 md:flex-row md:items-end">
           <div>
             <span className="ml-2 block text-[13px] font-normal tracking-[0.35em] text-neutral-300">
               OUR SERVICES
@@ -292,7 +292,7 @@ export function ServicesSection() {
         </div>
       </div>
 
-      <div className="mt-16 pb-14 pt-10">
+      <div className="mt-6 pb-10 pt-4">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-10 px-5 sm:px-10 text-center">
           {STATS.map((stat) => (
             <div key={stat.label}>

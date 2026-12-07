@@ -42,17 +42,17 @@ const SERVICE_CARDS = [
   },
   {
     title: "Sightseeing Chauffeur",
-    desc: "Sightseeing trips within London",
+    desc: "Guided sightseeing tours, any city.",
     image: "/hero-cards/sightseeing-london-v3.webp",
     href: "/book",
     tab: "Sightseeing Chauffeur" as Tab,
   },
   {
-    title: "Hourly Chauffeur",
-    desc: "Keep your chauffeur by the hour.",
+    title: "One Way Transfer",
+    desc: "Point to point, anywhere in the UK.",
     image: "/hero-cards/hourly-chauffeur-v3.webp",
     href: "/book",
-    tab: "Hourly Chauffeur" as Tab,
+    tab: "One Way Transfer" as Tab,
   },
   {
     title: "Day Service",

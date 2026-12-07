@@ -33,7 +33,7 @@ export const BookingReviewModal: React.FC<BookingReviewModalProps> = ({
 Service: ${state.serviceType.toUpperCase()}
 Vehicle: ${vehicle.name} (${vehicle.modelExample})
 Pickup: ${state.pickupAddress}
-${state.serviceType === 'airport-transfer' ? `Drop-off: ${state.destinationAddress}` : `Duration: ${state.durationHours} Hours`}
+${(state.serviceType === 'airport-transfer' || state.serviceType === 'one-way-transfer') ? `Drop-off: ${state.destinationAddress}` : `Duration: ${state.durationHours} Hours`}
 Date & Time: ${state.pickupDate} at ${state.pickupTime}
 Passengers: ${state.passengers}
 Luggage: ${state.luggageCount}
@@ -95,7 +95,7 @@ Pricing calculated from UTS rate card.`;
               </div>
             </div>
 
-            {state.serviceType === 'airport-transfer' ? (
+            {(state.serviceType === 'airport-transfer' || state.serviceType === 'one-way-transfer') ? (
               <div className="flex items-start gap-3">
                 <div className="w-2.5 h-2.5 rounded-full bg-zinc-400 mt-1 shrink-0" />
                 <div>
@@ -123,7 +123,7 @@ Pricing calculated from UTS rate card.`;
               <div className="text-right">
                 <span className="font-semibold text-zinc-500 uppercase text-[10px] block">Service Term</span>
                 <span className="font-medium text-zinc-900">
-                  {state.serviceType === 'airport-transfer' ? `${state.sampleDistanceKm != null ? state.sampleDistanceKm + ' km' : '—'} One-Way` : `${state.durationHours} Hours Dedicated`}
+                  {(state.serviceType === 'airport-transfer' || state.serviceType === 'one-way-transfer') ? `${state.sampleDistanceKm != null ? state.sampleDistanceKm + ' km' : '—'} One-Way` : `${state.durationHours} Hours Dedicated`}
                 </span>
               </div>
             </div>

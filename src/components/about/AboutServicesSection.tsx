@@ -16,9 +16,9 @@ const SERVICES = [
   {
     src: "/services/occasion-corporate-chauffeur.jpg",
     alt: "Chauffeur client walking to a Mercedes-Benz S-Class with luggage",
-    title: "Hourly Chauffeur",
-    body: "Flexible, private chauffeur service offering comfort and convenience for as long as you need.",
-    href: "/services/hourly-chauffeur",
+    title: "One Way Transfer",
+    body: "A private chauffeur journey from one address to another, anywhere in the UK.",
+    href: "/services/one-way-transfer",
   },
   {
     src: "/services/occasion-city-to-city.jpg",

@@ -5,7 +5,7 @@ import PillButtonContent from "@/components/ui/PillButtonContent";
 import { Reveal } from "@/components/ui/reveal";
 import { useBookingPanel } from "@/lib/booking-panel-context";
 
-export function HourlyChauffeurCTASection() {
+export function OneWayTransferCTASection() {
   const { openBookingPanel } = useBookingPanel();
   return (
     <Reveal>
@@ -42,7 +42,7 @@ export function HourlyChauffeurCTASection() {
               Tell us about your plans and let United Travel Services help you explore the right chauffeur arrangements.
             </p>
             <button
-              onClick={() => openBookingPanel("Hourly Chauffeur")}
+              onClick={() => openBookingPanel("One Way Transfer")}
               className="group relative inline-flex w-fit items-center justify-between gap-4 overflow-hidden whitespace-nowrap rounded-full border border-white bg-white text-black cursor-pointer"
               style={{ padding: "16px 28px", fontSize: "0.68rem", letterSpacing: "0.2em", fontWeight: 600, textTransform: "uppercase" }}
             >

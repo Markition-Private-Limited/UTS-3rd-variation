@@ -42,12 +42,12 @@ const SERVICES: ServiceCard[] = [
     body: "Explore the city in comfort, with a dedicated chauffeur guiding you between landmarks, attractions and hidden gems at an unhurried pace.",
   },
   {
-    slug: "hourly-chauffeur",
+    slug: "one-way-transfer",
     index: "04",
     src: "/services/explore-hourly-chauffeur.jpg",
     alt: "Businessman checking his phone beside a Jaguar XJ in Belgravia",
-    title: "Hourly Chauffeur",
-    body: "An agreed period of chauffeur travel for a schedule with more than one destination.",
+    title: "One Way Transfer",
+    body: "A direct chauffeur journey from one address to another, anywhere in the UK.",
   },
   {
     slug: "day-service",

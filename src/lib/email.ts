@@ -31,6 +31,11 @@ function formatServiceType(type: string): string {
   return type.split('-').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 }
 
+function formatService(type: string, journeyType?: string): string {
+  const way = journeyType === 'two-way' ? ' (Two Way)' : journeyType === 'one-way' ? ' (One Way)' : ''
+  return formatServiceType(type) + way
+}
+
 function formatDate(dateStr: string): string {
   try {
     const [y, m, d] = dateStr.split('-').map(Number)
@@ -176,6 +181,7 @@ function currencySym(currency: string): string {
 
 export async function sendBookingReceived(booking: BookingBase & {
   serviceType: string
+  journeyType?: string
   passengerCount: number
   luggageCount: number
   flightNumber?: string
@@ -184,7 +190,7 @@ export async function sendBookingReceived(booking: BookingBase & {
   const pairs: [string, string | null | undefined][] = [
     ['Reference',    esc(booking.ref)],
     ['Vehicle',      esc(booking.vehicleName)],
-    ['Service',      esc(formatServiceType(booking.serviceType))],
+    ['Service',      esc(formatService(booking.serviceType, booking.journeyType))],
     ['Pickup',       esc(booking.pickup)],
     ['Drop-off',     esc(booking.dropoff)],
     ['Date',         esc(formatDate(booking.date))],
@@ -210,7 +216,7 @@ Thank you — your booking request has been received.
 BOOKING DETAILS
 Reference:    ${booking.ref}
 Vehicle:      ${booking.vehicleName}
-Service:      ${formatServiceType(booking.serviceType)}
+Service:      ${formatService(booking.serviceType, booking.journeyType)}
 Pickup:       ${booking.pickup}
 Drop-off:     ${booking.dropoff}
 Date:         ${formatDate(booking.date)} at ${booking.time}
@@ -291,13 +297,14 @@ Thank you for choosing United Travel Services.`.trim()
 
 export async function sendAdminAlert(booking: BookingBase & {
   serviceType: string
+  journeyType?: string
 }): Promise<void> {
   const adminEmail = process.env.ADMIN_ALERT_EMAIL ?? 'admin@unitedtravelservices.co.uk'
   const s = currencySym(booking.currency)
   const pairs: [string, string | null | undefined][] = [
     ['Reference',  esc(booking.ref)],
     ['Customer',   `${esc(booking.passengerName)} &lt;${esc(booking.passengerEmail)}&gt;`],
-    ['Service',    esc(formatServiceType(booking.serviceType))],
+    ['Service',    esc(formatService(booking.serviceType, booking.journeyType))],
     ['Vehicle',    esc(booking.vehicleName)],
     ['Pickup',     esc(booking.pickup)],
     ['Drop-off',   esc(booking.dropoff)],
@@ -317,7 +324,7 @@ export async function sendAdminAlert(booking: BookingBase & {
 
 Reference:   ${booking.ref}
 Customer:    ${booking.passengerName} <${booking.passengerEmail}>
-Service:     ${formatServiceType(booking.serviceType)}
+Service:     ${formatService(booking.serviceType, booking.journeyType)}
 Vehicle:     ${booking.vehicleName}
 Pickup:      ${booking.pickup}
 Drop-off:    ${booking.dropoff}

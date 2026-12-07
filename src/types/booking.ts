@@ -1,4 +1,6 @@
-export type ServiceType = 'airport-transfer' | 'day-booking' | 'hourly-chauffeur' | 'sightseeing-chauffeur' | 'city-to-city';
+export type ServiceType = 'airport-transfer' | 'day-booking' | 'one-way-transfer' | 'sightseeing-chauffeur' | 'city-to-city';
+
+export type JourneyType = 'one-way' | 'two-way';
 
 export type VehicleTier = 'economy' | 'business' | 'first' | 'mpv' | 'first-class-van' | 'van' | 'standard-van';
 
@@ -32,6 +34,7 @@ export interface BookingState {
   pickupDate: string;
   pickupTime: string;
   durationHours: number;
+  journeyType: JourneyType;  // sightseeing only
   passengers: number;
   luggageCount: number;
   luggageType: 'carry-on' | 'check-in' | 'large';

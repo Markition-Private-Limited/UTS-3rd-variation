@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
-export const TABS = ["Airport Transfer", "Sightseeing Chauffeur", "Hourly Chauffeur", "Day Service", "City to City"] as const;
+export const TABS = ["Airport Transfer", "Sightseeing Chauffeur", "One Way Transfer", "Day Service", "City to City"] as const;
 export type Tab = (typeof TABS)[number];
 
 export default function BookingTabs({

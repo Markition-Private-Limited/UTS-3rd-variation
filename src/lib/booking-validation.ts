@@ -1,36 +1,15 @@
 import 'server-only'
-import { isInRegion, type RegionKey } from '@/lib/geocoding'
+import { isInRegion, isInUk, type RegionKey } from '@/lib/geocoding'
 
 export type ServiceType =
   | 'airport-transfer'
   | 'day-booking'
-  | 'hourly-chauffeur'
+  | 'one-way-transfer'
   | 'fixed-route'
   | 'city-to-city'
   | 'sightseeing-chauffeur'
 
 export type LocationCheckResult = { ok: true } | { ok: false; reason: string }
-
-// Part A — Sightseeing Chauffeur: both addresses must fall within Greater London.
-// Uses real geocoding via isInRegion(); rejects if either address is outside the
-// Greater London bounding box, or cannot be resolved at all.
-async function validateSightseeingLocation(
-  pickup: string,
-  dropoff: string,
-): Promise<LocationCheckResult> {
-  const [pickupCheck, dropoffCheck] = await Promise.all([
-    isInRegion(pickup, 'london'),
-    isInRegion(dropoff, 'london'),
-  ])
-
-  if (!pickupCheck.inRegion) {
-    return { ok: false, reason: `Pickup address is not within Greater London — ${pickupCheck.reason}` }
-  }
-  if (!dropoffCheck.inRegion) {
-    return { ok: false, reason: `Drop-off address is not within Greater London — ${dropoffCheck.reason}` }
-  }
-  return { ok: true }
-}
 
 // Maps each fixed-route slug to the region key for the non-London city end.
 // Slugs follow the pattern london-{city}; this is the authoritative list of
@@ -48,9 +27,8 @@ const ROUTE_CITY_REGION: Record<string, RegionKey> = {
   'london-cambridge':   'cambridge',
 }
 
-// Part B — Fixed-Route / City-to-City: one end must geocode to Greater London,
+// Fixed-Route / City-to-City: one end must geocode to Greater London,
 // the other must geocode to the city the selected route slug indicates.
-// Reuses the same isInRegion() shared utility as Part A.
 async function validateFixedRouteLocation(
   pickup: string,
   dropoff: string,
@@ -105,16 +83,19 @@ async function validateFixedRouteLocation(
 }
 
 // Main exported validator — now async because real geocoding is performed for
-// Sightseeing and Fixed-Route services. Airport Transfer, Day Booking, and
-// Hourly Chauffeur have no location restriction and return synchronously.
+// Fixed-Route services. All other services have no location restriction.
 export async function validateLocationRules(
   serviceType: ServiceType,
   pickup: string,
   dropoff: string,
   routeSlug?: string,
 ): Promise<LocationCheckResult> {
-  if (serviceType === 'sightseeing-chauffeur') {
-    return validateSightseeingLocation(pickup, dropoff)
+  // One Way Transfer: any two addresses, as long as both are in the UK.
+  if (serviceType === 'one-way-transfer') {
+    const [from, to] = await Promise.all([isInUk(pickup), isInUk(dropoff)])
+    if (!from) return { ok: false, reason: 'Pickup address must be within the United Kingdom.' }
+    if (!to) return { ok: false, reason: 'Drop-off address must be within the United Kingdom.' }
+    return { ok: true }
   }
 
   if (serviceType === 'fixed-route' || serviceType === 'city-to-city') {
@@ -124,6 +105,6 @@ export async function validateLocationRules(
     return validateFixedRouteLocation(pickup, dropoff, routeSlug)
   }
 
-  // airport-transfer, day-booking, hourly-chauffeur: no location restriction
+  // airport-transfer, day-booking, sightseeing: no location restriction
   return { ok: true }
 }

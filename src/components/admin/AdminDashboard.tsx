@@ -67,6 +67,7 @@ type BookingDetail = BookingRow & {
   notes: string;
   flightNumber: string;
   durationHours: number | null;
+  journeyType?: string;
   transaction_reference: string;
   refund_status?: string;
   refund_reference?: string;
@@ -315,6 +316,7 @@ function BookingDetailPanel({
                 <Row label="Dropoff" value={booking.dropoff} />
                 <Row label="Date" value={`${booking.date} at ${booking.time}`} />
                 {booking.flightNumber && <Row label="Flight" value={booking.flightNumber} />}
+                {booking.journeyType && <Row label="Journey" value={booking.journeyType === 'two-way' ? 'Two way' : 'One way'} />}
                 {booking.durationHours && <Row label="Duration" value={`${booking.durationHours} hrs`} />}
               </Section>
 

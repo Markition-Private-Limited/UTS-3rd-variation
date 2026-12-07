@@ -177,7 +177,7 @@ export interface PriceCalculationResult {
 export function calculatePrice(
   service: ServiceType,
   vehicle: Vehicle,
-  options: { distanceKm?: number; durationHours?: number; flatFare?: number }
+  options: { distanceKm?: number; durationHours?: number; flatFare?: number; twoWay?: boolean }
 ): PriceCalculationResult {
   if (service === 'city-to-city') {
     const fare = options.flatFare ?? null;
@@ -219,7 +219,7 @@ export function calculatePrice(
       notes: [`Fixed fare of £${vehicle.fixedFare} for this vehicle class.`],
     };
   }
-  if (service === 'airport-transfer') {
+  if (service === 'airport-transfer' || service === 'one-way-transfer') {
     if (options.distanceKm === undefined) {
       return {
         baseFare: null,
@@ -302,7 +302,7 @@ export function calculatePrice(
     };
   }
 
-  if (service === 'hourly-chauffeur' || service === 'sightseeing-chauffeur') {
+  if (service === 'sightseeing-chauffeur') {
     const hours = Math.max(4, options.durationHours ?? 4);
     if (vehicle.hourlyRateHour === null) {
       return {
@@ -320,8 +320,8 @@ export function calculatePrice(
         ],
       };
     }
-    const baseFare = hours * vehicle.hourlyRateHour;
-    const serviceLabel = service === 'sightseeing-chauffeur' ? 'UTS Sightseeing Chauffeur' : 'UTS Hourly Chauffeur';
+    // Two way (sightseeing) is the one way price doubled.
+    const baseFare = hours * vehicle.hourlyRateHour * (options.twoWay ? 2 : 1);
     return {
       baseFare,
       rateLabel: `£${vehicle.hourlyRateHour.toFixed(2)} per hour`,
@@ -332,10 +332,8 @@ export function calculatePrice(
       total: baseFare,
       isConfirmedPrice: true,
       notes: [
-        `Calculated as ${hours} hours × £${vehicle.hourlyRateHour.toFixed(2)}/hour under ${serviceLabel} rates (4-hour minimum).`,
-        service === 'sightseeing-chauffeur'
-          ? 'Both pickup and drop-off must be within Greater London.'
-          : 'Includes flexible stops and chauffeur on standby within Greater London.',
+        `Calculated as ${hours} hours × £${vehicle.hourlyRateHour.toFixed(2)}/hour under UTS Sightseeing Chauffeur rates (4-hour minimum).`,
+        'Includes flexible stops and chauffeur on standby.',
       ],
     };
   }

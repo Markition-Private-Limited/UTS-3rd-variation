@@ -7,6 +7,7 @@ import { AIRPORTS } from "@/data/locations";
 import PillButtonContent from "@/components/ui/PillButtonContent";
 import BookingTabs, { type Tab } from "@/components/ui/BookingTabs";
 import { TimePicker as ShadcnTimePicker } from "@/components/ui/time-picker";
+import type { JourneyType } from "@/types/booking";
 
 export type Direction = "departure" | "arrival";
 
@@ -245,7 +246,7 @@ function DurationField({
   );
 }
 
-export const DURATION_OPTIONS: Record<"Day Service" | "Sightseeing Chauffeur" | "Hourly Chauffeur", { value: number; label: string }[]> = {
+export const DURATION_OPTIONS: Record<"Day Service" | "Sightseeing Chauffeur", { value: number; label: string }[]> = {
   "Day Service": [
     { value: 4, label: "Half Day · 4 hours" },
     { value: 8, label: "Full Day · 8 hours" },
@@ -254,7 +255,6 @@ export const DURATION_OPTIONS: Record<"Day Service" | "Sightseeing Chauffeur" | 
     { value: 24, label: "Multi-Day · 24 hours" },
   ],
   "Sightseeing Chauffeur": [2, 3, 4, 5, 6, 8].map((h) => ({ value: h, label: `${h} hours` })),
-  "Hourly Chauffeur": [4, 5, 6, 7, 8, 9, 10, 12].map((h) => ({ value: h, label: `${h} hours` })),
 };
 
 const PASSENGER_COUNTS = Array.from({ length: 10 }, (_, i) => i + 1);
@@ -341,6 +341,8 @@ export default function HeroBookingPanel({
   onDirection,
   duration,
   onDuration,
+  journeyType,
+  onJourneyType,
   form,
   onField,
   onValue,
@@ -363,6 +365,8 @@ export default function HeroBookingPanel({
   onDirection: (d: Direction) => void;
   duration: number;
   onDuration: (n: number) => void;
+  journeyType: JourneyType;
+  onJourneyType: (j: JourneyType) => void;
   form: HeroForm;
   onField: (k: keyof HeroForm) => (e: React.ChangeEvent<HTMLInputElement>) => void;
   onValue: (k: keyof HeroForm, v: string) => void;
@@ -397,7 +401,7 @@ export default function HeroBookingPanel({
 
   return (
     <div
-      className="relative z-20 rounded-2xl border border-white/20 px-4 pb-4 pt-4 text-white backdrop-blur-xl backdrop-saturate-150 md:px-14 max-h-[calc(100svh-5rem)] overflow-y-auto sm:max-h-none sm:overflow-visible"
+      className="relative z-20 rounded-2xl border border-white/20 px-4 pb-4 pt-4 text-white backdrop-blur-xl backdrop-saturate-150 md:px-14 lg:px-8 lg:pb-6 max-h-[calc(100svh-5rem)] overflow-y-auto sm:max-h-none sm:overflow-visible"
       onMouseMove={onMove}
       onMouseLeave={onLeave}
       style={{
@@ -450,7 +454,7 @@ export default function HeroBookingPanel({
       <form
         onSubmit={onSubmit}
         noValidate
-        className="relative z-10 grid grid-cols-1 items-end gap-5 sm:grid-cols-2 lg:grid-cols-6"
+        className="relative z-10 grid grid-cols-1 items-end gap-5 sm:grid-cols-2 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto] lg:gap-4"
       >
         {/* Airport Transfer: Arrival / Departure toggle */}
         {tab === "Airport Transfer" && (
@@ -476,6 +480,31 @@ export default function HeroBookingPanel({
                   }}
                 >
                   {d === "departure" ? "↑ Departure" : "↓ Arrival"}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Sightseeing: One Way / Two Way toggle */}
+        {tab === "Sightseeing Chauffeur" && (
+          <div className="flex flex-col gap-2 sm:col-span-2 lg:col-span-6">
+            <span className={LABEL}>Journey Type</span>
+            <div className="inline-flex gap-2">
+              {(["one-way", "two-way"] as JourneyType[]).map((j) => (
+                <button
+                  key={j}
+                  type="button"
+                  aria-pressed={journeyType === j}
+                  onClick={() => onJourneyType(j)}
+                  className="px-4 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.12em] transition-all duration-200"
+                  style={{
+                    background: journeyType === j ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.08)",
+                    color: journeyType === j ? "#111" : "rgba(255,255,255,0.65)",
+                    border: journeyType === j ? "1px solid rgba(255,255,255,0.9)" : "1px solid rgba(255,255,255,0.2)",
+                  }}
+                >
+                  {j === "one-way" ? "One Way" : "Two Way"}
                 </button>
               ))}
             </div>
@@ -594,21 +623,19 @@ export default function HeroBookingPanel({
                 dropUp
                 value={form.pickup}
                 onChange={(v) => onValue("pickup", v)}
-                placeholder={tab === "Sightseeing Chauffeur" ? "London address or landmark" : "Street, Hotel or Address"}
-                londonOnly={tab === "Sightseeing Chauffeur"}
+                placeholder="Street, Hotel or Address"
                 enforceSelection={tab === "Sightseeing Chauffeur"}
                 className={`${INPUT} ${border("pickup")}`}
               />
             </label>
-            {(tab === "Hourly Chauffeur" || tab === "Sightseeing Chauffeur") && (
+            {(tab === "One Way Transfer" || tab === "Sightseeing Chauffeur") && (
               <label className="flex flex-col gap-2">
                 <span className={LABEL}>Drop-off Location</span>
                 <PlacesInput
                   dropUp
                   value={form.destination}
                   onChange={(v) => onValue("destination", v)}
-                  placeholder={tab === "Sightseeing Chauffeur" ? "London address or landmark" : "Street, Landmark or Address"}
-                  londonOnly={tab === "Sightseeing Chauffeur"}
+                  placeholder="Street, Landmark or Address"
                   enforceSelection={tab === "Sightseeing Chauffeur"}
                   className={`${INPUT} ${(touched && !form.destination.trim()) || (!!locationError && tab === "Sightseeing Chauffeur") ? "border-red-400" : "border-white/25"}`}
                 />
@@ -617,19 +644,19 @@ export default function HeroBookingPanel({
                 )}
               </label>
             )}
-            <DurationField
+            {tab !== "One Way Transfer" && <DurationField
               lock={lockOn}
               label={tab === "Day Service" ? "Day Package" : "Hours Required"}
-              options={DURATION_OPTIONS[tab as "Day Service" | "Hourly Chauffeur" | "Sightseeing Chauffeur"]}
+              options={DURATION_OPTIONS[tab as "Day Service" | "Sightseeing Chauffeur"]}
               value={duration}
               onChange={onDuration}
-            />
+            />}
           </>
         )}
 
-        <DateField lock={lockOn} label={(tab === "Airport Transfer" || tab === "City to City") ? "Travel Date" : "Booking Date"} value={form.date} onChange={(v) => onValue("date", v)} error={touched && !form.date} />
+        <DateField lock={lockOn} label={(tab === "Airport Transfer" || tab === "City to City" || tab === "One Way Transfer") ? "Travel Date" : "Booking Date"} value={form.date} onChange={(v) => onValue("date", v)} error={touched && !form.date} />
         <div className="flex flex-col gap-1">
-          <TimeField lock={lockOn} label={(tab === "Airport Transfer" || tab === "City to City") ? "Pickup Time" : "Start Time"} value={form.time} onChange={(v) => onValue("time", v)} error={(touched && !form.time) || !!timeError} />
+          <TimeField lock={lockOn} label={(tab === "Airport Transfer" || tab === "City to City" || tab === "One Way Transfer") ? "Pickup Time" : "Start Time"} value={form.time} onChange={(v) => onValue("time", v)} error={(touched && !form.time) || !!timeError} />
           {timeError && <span className="text-[11px] text-red-400 leading-tight">{timeError}</span>}
         </div>
         {!hidePassengers && <PassengerField lock={lockOn} value={passengers} onChange={onPassengers} />}

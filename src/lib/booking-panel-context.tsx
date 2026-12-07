@@ -11,11 +11,12 @@ import HeroBookingPanel, {
 } from "@/components/booking/HeroBookingPanel";
 import { DRAFT_KEY, type BookingDraft, type ServiceType } from "@/lib/booking";
 import { scrollToPageTop } from "@/lib/lenis-singleton";
+import type { JourneyType } from "@/types/booking";
 
 const TAB_TO_SERVICE: Record<Tab, ServiceType> = {
   "Airport Transfer": "transfer",
   "Sightseeing Chauffeur": "sightseeing",
-  "Hourly Chauffeur": "hourly",
+  "One Way Transfer": "one-way",
   "Day Service": "day",
   "City to City": "city-to-city",
 };
@@ -25,7 +26,7 @@ const EMPTY_FORM: HeroForm = { pickup: "", destination: "", date: "", time: "" }
 function getDefaultDuration(t: Tab) {
   if (t === "Day Service") return DURATION_OPTIONS["Day Service"][1].value;
   if (t === "Sightseeing Chauffeur") return DURATION_OPTIONS["Sightseeing Chauffeur"][2].value;
-  return DURATION_OPTIONS["Hourly Chauffeur"][4].value;
+  return 8;
 }
 
 type BookingPanelCtx = {
@@ -39,6 +40,8 @@ type BookingPanelCtx = {
   _setDirection: (d: Direction) => void;
   _duration: number;
   _setDuration: (d: number) => void;
+  _journeyType: JourneyType;
+  _setJourneyType: (j: JourneyType) => void;
   _form: HeroForm;
   _onField: (key: keyof HeroForm) => (e: React.ChangeEvent<HTMLInputElement>) => void;
   _onValue: (k: keyof HeroForm, v: string) => void;
@@ -65,6 +68,8 @@ const BookingPanelContext = createContext<BookingPanelCtx>({
   _setDirection: () => {},
   _duration: 8,
   _setDuration: () => {},
+  _journeyType: "one-way",
+  _setJourneyType: () => {},
   _form: EMPTY_FORM,
   _onField: () => () => {},
   _onValue: () => {},
@@ -96,6 +101,7 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
   const [touched, setTouched] = useState(false);
   const [passengers, setPassengers] = useState(3);
   const [duration, setDuration] = useState(8);
+  const [journeyType, setJourneyType] = useState<JourneyType>("one-way");
   const [timeErr, setTimeErr] = useState("");
   const [locErr, setLocErr] = useState("");
   const [pickupCity, setPickupCity] = useState("");
@@ -106,6 +112,7 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
     setShowTabs(showAllTabs);
     setDirection("departure");
     setDuration(getDefaultDuration(nextTab));
+    setJourneyType("one-way");
     setTouched(false);
     setTimeErr("");
     setLocErr("");
@@ -168,7 +175,7 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
       return;
     }
 
-    const needsDestination = tab === "Airport Transfer" || tab === "Sightseeing Chauffeur";
+    const needsDestination = tab === "Airport Transfer" || tab === "Sightseeing Chauffeur" || tab === "One Way Transfer";
     const required: (keyof HeroForm)[] = needsDestination
       ? ["pickup", "destination", "date", "time"]
       : ["pickup", "date", "time"];
@@ -198,7 +205,8 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
       date: form.date,
       time: form.time,
       passengers,
-      duration: tab === "Airport Transfer" ? undefined : duration,
+      duration: tab === "Airport Transfer" || tab === "One Way Transfer" ? undefined : duration,
+      journeyType: tab === "Sightseeing Chauffeur" ? journeyType : undefined,
     };
     try {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
@@ -227,6 +235,8 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
         _setDirection: setDirection,
         _duration: duration,
         _setDuration: setDuration,
+        _journeyType: journeyType,
+        _setJourneyType: setJourneyType,
         _form: form,
         _onField: (key) => (e) => { setForm((f) => ({ ...f, [key]: e.target.value })); setTimeErr(""); setLocErr(""); },
         _onValue: (k, v) => { setForm((f) => ({ ...f, [k]: v })); setTimeErr(""); if (k === "pickup" || k === "destination") setLocErr(""); },
@@ -258,6 +268,8 @@ export function BookingPanelOverlay() {
     _setDirection,
     _duration,
     _setDuration,
+    _journeyType,
+    _setJourneyType,
     _form,
     _onField,
     _onValue,
@@ -332,6 +344,8 @@ export function BookingPanelOverlay() {
               onDirection={_setDirection}
               duration={_duration}
               onDuration={_setDuration}
+              journeyType={_journeyType}
+              onJourneyType={_setJourneyType}
               form={_form}
               onField={_onField}
               onValue={_onValue}

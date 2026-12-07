@@ -89,7 +89,7 @@ export function WhySection() {
   return (
     <section
       ref={ref}
-      className="w-full bg-white px-4 py-16"
+      className="w-full bg-white px-4 py-8 md:py-[42px]"
     >
       <div className="max-w-[1920px] mx-auto grid md:grid-cols-2 gap-8 md:gap-[4.1667vw] items-center">
 

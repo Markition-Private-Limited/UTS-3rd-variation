@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { Reveal } from "@/components/ui/reveal";
 
-export function HourlyChauffeurOverviewSection() {
+export function OneWayTransferOverviewSection() {
   return (
     <Reveal>
     <section className="bg-white px-6 py-14 sm:px-10 lg:px-16 lg:py-20">
@@ -19,13 +19,13 @@ export function HourlyChauffeurOverviewSection() {
 
           <div>
             <span className="mb-6 block text-[11px] font-medium tracking-[0.3em] text-neutral-400">
-              TIME FOR WHAT MATTERS
+              A DIRECT JOURNEY
             </span>
             <h2 className="mb-6 text-[42px] font-extralight leading-[115%] tracking-[-0.03em] text-neutral-900 lg:text-[48px]">
-              More Than <span className="font-semibold">a Single Destination.</span>
+              One Journey, <span className="font-semibold">Door to Door.</span>
             </h2>
             <p className="text-[15px] font-normal leading-[180%] tracking-[-0.01em] text-neutral-500">
-              An afternoon of appointments or a series of visits can involve more than one straightforward transfer. Hourly Chauffeur hire offers a way to discuss a period of travel around the destinations you have in mind. It may suit business meetings, personal appointments or a visit with several planned stops. Begin with your proposed start time, expected duration and outline itinerary. United Travel Services can then discuss the journey requirements, passenger needs and vehicle options with you. Any changes or additional time should be raised for discussion rather than treated as already included.
+              Some journeys simply need to start at one address and finish at another. One Way Transfer is a private chauffeur journey between any two addresses in the United Kingdom, whether for business, a family visit, an event or a move between hotels. Enter your pickup and drop-off addresses, date, time and passenger numbers to see vehicle options. The price is based on the road distance and the vehicle you choose.
             </p>
           </div>
         </div>

@@ -42,7 +42,7 @@ export function AboutSection() {
 
   return (
     <Reveal>
-    <section className="overflow-hidden pt-2 pb-10 md:pb-16" style={{ backgroundColor: "#ffffff" }}>
+    <section className="overflow-hidden pt-2 pb-8 md:pb-[42px]" style={{ backgroundColor: "#ffffff" }}>
       <style>{`
         @keyframes uts-marquee {
           from { transform: translateX(0); }
@@ -54,7 +54,7 @@ export function AboutSection() {
       `}</style>
 
       {/* Heading */}
-      <div className="mb-14 flex flex-col items-start justify-between gap-8 px-5 md:px-10 md:flex-row md:items-end">
+      <div className="mb-8 flex flex-col items-start justify-between gap-8 px-5 md:px-10 md:flex-row md:items-end">
         <div>
           <span className="ml-3 block text-xs font-medium tracking-[0.3em] text-neutral-400">
             ABOUT UTS

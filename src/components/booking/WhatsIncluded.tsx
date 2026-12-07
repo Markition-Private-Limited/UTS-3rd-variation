@@ -27,13 +27,22 @@ export const WhatsIncluded: React.FC<WhatsIncludedProps> = ({ serviceType }) => 
     { title: 'Convenient Travel Between Multiple Stops', icon: CalendarCheck },
   ];
 
-  const hourlyItems = [
+  const oneWayItems = [
+    { title: 'Professional chauffeur service', icon: UserCheck },
+    { title: 'Door-to-door journey anywhere in the UK', icon: MapPin },
+    { title: 'Direct routing to your destination', icon: Navigation },
+    { title: 'Luggage assistance at pickup and drop-off', icon: Briefcase },
+    { title: 'Executive travel convenience and privacy', icon: Sparkles },
+    { title: 'Professional certified chauffeur standards', icon: ShieldCheck },
+  ];
+
+  const sightseeingItems = [
     { title: 'Private chauffeur for the booked period', icon: UserCheck },
     { title: 'Flexible journey planning on your schedule', icon: Clock },
     { title: 'Multiple-stop coordination and standby', icon: MapPin },
     { title: 'Executive travel convenience and privacy', icon: Sparkles },
     { title: 'Professional certified chauffeur standards', icon: ShieldCheck },
-    { title: 'Comfortable luxury travel across London', icon: Navigation },
+    { title: 'Comfortable luxury travel between stops', icon: Navigation },
   ];
 
   const cityToCityItems = [
@@ -52,7 +61,9 @@ export const WhatsIncluded: React.FC<WhatsIncludedProps> = ({ serviceType }) => 
       ? dayBookingItems
       : serviceType === 'city-to-city'
       ? cityToCityItems
-      : hourlyItems;
+      : serviceType === 'one-way-transfer'
+      ? oneWayItems
+      : sightseeingItems;
 
   return (
     <section className="mb-14 border-t border-zinc-200/80 pt-10">
@@ -70,7 +81,7 @@ export const WhatsIncluded: React.FC<WhatsIncludedProps> = ({ serviceType }) => 
           );
         })}
       </div>
-      {serviceType !== 'airport-transfer' && (
+      {serviceType !== 'airport-transfer' && serviceType !== 'one-way-transfer' && (
         <p className="text-[11px] text-zinc-500 mt-6 bg-zinc-50 p-3 rounded-lg border border-zinc-200/60">
           Service inclusions are subject to UTS confirmation. No guaranteed extensions are implied.
         </p>

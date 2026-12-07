@@ -23,6 +23,7 @@ interface VehicleSelectorProps {
   serviceType: ServiceType;
   distanceKm?: number;
   durationHours: number;
+  twoWay?: boolean;
   flatFares?: Record<string, number | null>;
 }
 
@@ -33,6 +34,7 @@ export const VehicleSelector: React.FC<VehicleSelectorProps> = ({
   serviceType,
   distanceKm,
   durationHours,
+  twoWay,
   flatFares,
 }) => {
   const [detailsExpanded, setDetailsExpanded] = useState(false);
@@ -291,7 +293,7 @@ export const VehicleSelector: React.FC<VehicleSelectorProps> = ({
         {vehicles.map((vehicle) => {
           const isSelected = vehicle.id === selectedVehicleId;
           const flatFare = flatFares ? flatFares[vehicle.id] ?? undefined : undefined;
-          const priceCalc = calculatePrice(serviceType, vehicle, { distanceKm, durationHours, flatFare: flatFare ?? undefined });
+          const priceCalc = calculatePrice(serviceType, vehicle, { distanceKm, durationHours, flatFare: flatFare ?? undefined, twoWay });
 
           return (
             <div
@@ -313,22 +315,19 @@ export const VehicleSelector: React.FC<VehicleSelectorProps> = ({
                   loading="lazy"
                   draggable={false}
                 />
+                <span className="absolute right-3 top-3 rounded-full border border-white/20 bg-zinc-950/90 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-md">
+                  {vehicle.categoryName}
+                </span>
               </div>
 
               <div className="flex flex-col px-4 pt-4 pb-4">
-                <h3 className="font-bold text-base text-zinc-900 tracking-tight leading-snug transition-colors duration-300 group-hover:text-zinc-600">{vehicle.name}</h3>
-                <p className="text-xs text-zinc-500 mt-1 font-normal">{vehicle.modelExample}</p>
+                <h3 className="font-bold text-base text-zinc-900 tracking-tight leading-snug transition-colors duration-300 group-hover:text-zinc-600">{vehicle.modelExample}</h3>
 
                 <p className="text-sm text-zinc-500 mt-3 leading-relaxed line-clamp-2 min-h-[3em]">{vehicle.description}</p>
 
-                {priceCalc.ratePerUnit === null && <p className="mt-4 min-h-[1.25rem]" aria-hidden="true" />}
-                {priceCalc.ratePerUnit !== null && (
-                  <p className="mt-4 min-h-[1.25rem] text-xs text-zinc-500">
-                    £{priceCalc.ratePerUnit.toFixed(2).replace(/\.00$/, '')}/{priceCalc.unitLabel === 'hours' ? 'hour' : priceCalc.unitLabel} × {priceCalc.unitCount} {priceCalc.unitLabel}
-                  </p>
-                )}
+                <p className="mt-4 text-xs text-zinc-500">Trip amount</p>
 
-                <div className="flex items-center justify-between mt-2">
+                <div className="flex items-center justify-between mt-1">
                   {priceCalc.total !== null ? (
                     <span className="text-xl font-bold tracking-tight text-zinc-950">
                       £{priceCalc.total.toFixed(0)}

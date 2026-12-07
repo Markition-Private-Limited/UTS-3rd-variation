@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { MapPin, PlaneTakeoff, Sun, Clock, Camera, ChevronDown, ChevronLeft, X } from 'lucide-react';
-import { ServiceType, BookingState } from '@/types/booking';
+import { MapPin, PlaneTakeoff, Sun, ArrowRight, Camera, ChevronDown, ChevronLeft, X } from 'lucide-react';
+import { ServiceType, BookingState, JourneyType } from '@/types/booking';
 import HeroBookingPanel, { type HeroForm, type Direction } from '@/components/booking/HeroBookingPanel';
 import { type Tab } from '@/components/ui/BookingTabs';
 
@@ -20,6 +20,7 @@ interface BookingHeaderProps {
   pickupTime: string;
   transferDirection: 'departure' | 'arrival';
   durationHours: number;
+  journeyType: JourneyType;
   passengers: number;
   pickupCity?: string;
   dropoffCity?: string;
@@ -29,7 +30,7 @@ interface BookingHeaderProps {
 const SERVICE_LABELS: Record<ServiceType, string> = {
   'airport-transfer': 'AIRPORT TRANSFER',
   'day-booking': 'DAY BOOKING',
-  'hourly-chauffeur': 'HOURLY CHAUFFEUR',
+  'one-way-transfer': 'ONE WAY TRANSFER',
   'sightseeing-chauffeur': 'SIGHTSEEING',
   'city-to-city': 'CITY TO CITY',
 };
@@ -37,7 +38,7 @@ const SERVICE_LABELS: Record<ServiceType, string> = {
 const SERVICE_ICONS: Record<ServiceType, React.ComponentType<{ className?: string }>> = {
   'airport-transfer': PlaneTakeoff,
   'day-booking': Sun,
-  'hourly-chauffeur': Clock,
+  'one-way-transfer': ArrowRight,
   'sightseeing-chauffeur': Camera,
   'city-to-city': MapPin,
 };
@@ -45,7 +46,7 @@ const SERVICE_ICONS: Record<ServiceType, React.ComponentType<{ className?: strin
 const SERVICE_TO_TAB: Record<ServiceType, Tab> = {
   'airport-transfer': 'Airport Transfer',
   'day-booking': 'Day Service',
-  'hourly-chauffeur': 'Hourly Chauffeur',
+  'one-way-transfer': 'One Way Transfer',
   'sightseeing-chauffeur': 'Sightseeing Chauffeur',
   'city-to-city': 'City to City',
 };
@@ -53,7 +54,7 @@ const SERVICE_TO_TAB: Record<ServiceType, Tab> = {
 const TAB_TO_SERVICE: Record<Tab, ServiceType> = {
   'Airport Transfer': 'airport-transfer',
   'Day Service': 'day-booking',
-  'Hourly Chauffeur': 'hourly-chauffeur',
+  'One Way Transfer': 'one-way-transfer',
   'Sightseeing Chauffeur': 'sightseeing-chauffeur',
   'City to City': 'city-to-city',
 };
@@ -91,6 +92,7 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
   pickupTime,
   transferDirection,
   durationHours,
+  journeyType,
   passengers,
   pickupCity,
   dropoffCity,
@@ -104,6 +106,8 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
   const [localForm, setLocalForm] = useState<HeroForm>({ pickup: '', destination: '', date: '', time: '' });
   const [localDirection, setLocalDirection] = useState<Direction>('departure');
   const [localDuration, setLocalDuration] = useState(6);
+  const [localPassengers, setLocalPassengers] = useState(1);
+  const [localJourneyType, setLocalJourneyType] = useState<JourneyType>('one-way');
   const [localPickupCity, setLocalPickupCity] = useState('');
   const [localDropoffCity, setLocalDropoffCity] = useState('');
   const [touched, setTouched] = useState(false);
@@ -132,6 +136,8 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
     });
     setLocalDirection(transferDirection);
     setLocalDuration(durationHours);
+    setLocalPassengers(passengers);
+    setLocalJourneyType(journeyType);
     setLocalPickupCity(pickupCity ?? '');
     setLocalDropoffCity(dropoffCity ?? '');
     setTouched(false);
@@ -148,6 +154,7 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
     if (localTab === 'City to City' && (!localPickupCity || !localDropoffCity)) return;
     if (localTab === 'Airport Transfer' && !localForm.destination.trim()) return;
     if (localTab === 'Sightseeing Chauffeur' && !localForm.destination.trim()) return;
+    if (localTab === 'One Way Transfer' && !localForm.destination.trim()) return;
 
     if (localTab === 'Sightseeing Chauffeur' &&
         localForm.pickup.trim().toLowerCase() === localForm.destination.trim().toLowerCase()) {
@@ -178,9 +185,8 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
       pickupTime: localForm.time,
       durationHours: localDuration,
       transferDirection: localDirection,
-      // passengers and luggageCount are intentionally omitted here — they are
-      // edited exclusively from the booking sidebar so there is a single source
-      // of truth and no risk of the popup overwriting a value the user set there.
+      passengers: localPassengers,
+      journeyType: localJourneyType,
       ...(newService === 'city-to-city'
         ? { pickupCity: localPickupCity, dropoffCity: localDropoffCity, routeSlug }
         : {}),
@@ -326,12 +332,13 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
                 onDirection={setLocalDirection}
                 duration={localDuration}
                 onDuration={setLocalDuration}
+                journeyType={localJourneyType}
+                onJourneyType={setLocalJourneyType}
                 form={localForm}
                 onField={(k) => (e) => { setLocalForm((f) => ({ ...f, [k]: e.target.value })); setLocErr(''); }}
                 onValue={(k, v) => { setLocalForm((f) => ({ ...f, [k]: v })); if (k === 'pickup' || k === 'destination') setLocErr(''); }}
-                passengers={3}
-                onPassengers={() => {}}
-                hidePassengers
+                passengers={localPassengers}
+                onPassengers={setLocalPassengers}
                 touched={touched}
                 onSubmit={handleApply}
                 locationError={locErr}

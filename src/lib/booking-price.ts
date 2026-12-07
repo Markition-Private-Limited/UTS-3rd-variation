@@ -56,6 +56,7 @@ export async function calculateBookingPrice(params: {
   dropoff: string
   durationHours?: number
   routeSlug?: string
+  journeyType?: string
 }): Promise<PriceResult> {
   await connectDB()
 
@@ -73,7 +74,9 @@ export async function calculateBookingPrice(params: {
   const rates = vehicle.rates as VehicleRate[]
 
   switch (params.serviceType) {
-    case 'airport-transfer': {
+    case 'airport-transfer':
+    case 'one-way-transfer': {
+      // One Way Transfer is charged at the same per-km rate as Airport Transfer.
       const rate = rates.find((r) => r.service === 'Airport Transfer')
       if (!rate || rate.amount === null) {
         return {
@@ -115,19 +118,20 @@ export async function calculateBookingPrice(params: {
       }
     }
 
-    case 'hourly-chauffeur':
     case 'sightseeing-chauffeur': {
-      // Sightseeing uses the same per-hour rate as Hourly Chauffeur.
+      // Sightseeing is priced per hour, using the rate card's 'Hourly Chauffeur' row.
       const rate = rates.find((r) => r.service === 'Hourly Chauffeur')
       if (!rate || rate.amount === null) {
         return {
           ok: false,
-          reason: `No Hourly Chauffeur rate is configured for vehicle '${params.vehicleSlug}'.`,
+          reason: `No sightseeing hourly rate is configured for vehicle '${params.vehicleSlug}'.`,
         }
       }
       const requested = params.durationHours ?? 4
       const hours = Math.max(requested, 4)
-      const baseFare = Math.round(rate.amount * hours * 100) / 100
+      // Two way (sightseeing only) is the one way price doubled.
+      const ways = params.serviceType === 'sightseeing-chauffeur' && params.journeyType === 'two-way' ? 2 : 1
+      const baseFare = Math.round(rate.amount * hours * ways * 100) / 100
       const { price, taxes } = await applyTaxes(baseFare)
       return {
         ok: true,

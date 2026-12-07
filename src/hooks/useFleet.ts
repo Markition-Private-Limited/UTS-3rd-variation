@@ -10,14 +10,15 @@ export type FleetState = {
   error: string | null
 }
 
+// Client's category sequence for the booking page.
 const TIER_ORDER: Record<string, number> = {
-  'First':        0,
-  'Business':     1,
-  'Economy':      2,
-  'MPV':          3,
-  '1st class Van': 4,
-  'Business Van': 5,
-  'Standard Van': 6,
+  'First':         0,
+  '1st class Van': 1,
+  'Business':      2,
+  'Business Van':  3,
+  'Economy':       4,
+  'MPV':           5,
+  'Standard Van':  6,
 }
 
 function tierPriority(tier: string): number {

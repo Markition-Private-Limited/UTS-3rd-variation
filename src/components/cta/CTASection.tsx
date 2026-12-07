@@ -11,7 +11,7 @@ export function CTASection() {
   const { openBookingPanel } = useBookingPanel();
 
   return (
-    <section className="w-full bg-white px-4 md:px-8 pt-[6.25vw] pb-[6.25vw]">
+    <section className="w-full bg-white px-4 md:px-8 py-[42px]">
       <div
         ref={ref}
         className={`relative w-full min-h-[480px] md:h-[38.5417vw] rounded-2xl md:rounded-[1.6667vw] overflow-hidden flex items-end md:items-center bg-gray-800 bg-cover bg-center p-6 md:p-[4.1667vw] transition-all duration-700 ease-out ${

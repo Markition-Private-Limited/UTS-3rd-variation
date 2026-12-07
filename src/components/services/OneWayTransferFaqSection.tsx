@@ -5,24 +5,24 @@ import { Reveal } from "@/components/ui/reveal";
 
 const FAQS = [
   {
-    question: "How long can I arrange an hourly chauffeur for?",
+    question: "Where can a One Way Transfer take me?",
     answer:
-      "Tell us the duration you have in mind and the date of travel. The available arrangements and any applicable hire terms should be discussed with the team before you confirm.",
+      "Between any two addresses within the United Kingdom. Enter both addresses when booking.",
   },
   {
-    question: "Can I include several stops?",
+    question: "How is the price worked out?",
     answer:
-      "Provide each destination and an estimate of how long you expect to spend there. The complete sequence helps establish the proposed itinerary and period of hire.",
+      "It is based on the road distance between your pickup and destination, at the per-kilometre rate for your chosen vehicle.",
   },
   {
-    question: "What if my schedule may change?",
+    question: "Do I need a return journey?",
     answer:
-      "Mention any uncertainty when enquiring. If plans develop later, contact the team to discuss the change; revised timings or destinations should not be assumed to be included.",
+      "No. This service covers a single journey. For travel back, make a second booking.",
   },
   {
     question: "Can I express a vehicle preference?",
     answer:
-      "Yes. Share the category you would like alongside passenger and luggage information. Suitable vehicle options and availability can be reviewed for the proposed hire period.",
+      "Yes. Choose the vehicle category that suits your passengers and luggage when booking.",
   },
 ];
 
@@ -68,7 +68,7 @@ function FaqItem({
   );
 }
 
-export function HourlyChauffeurFaqSection() {
+export function OneWayTransferFaqSection() {
   const [openIndexes, setOpenIndexes] = useState<Set<number>>(new Set([0]));
 
   const toggleIndex = (i: number) => {

@@ -27,6 +27,8 @@ const FleetVehicleSchema = new Schema(
     name: { type: String, required: true },
     description: { type: String, required: true },
     image: { type: String, required: true },
+    image2: { type: String, default: '' },
+    cardImage: { type: String, default: '' },
     seats: { type: Number, required: true },
     luggage: { type: Number, required: true },
     rates: { type: [RateSchema], required: true, default: [] },

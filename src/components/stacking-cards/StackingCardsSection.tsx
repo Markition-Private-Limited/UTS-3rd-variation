@@ -48,11 +48,11 @@ const CARDS = [
     image: "/stacking-cards/city-trip.webp",
   },
   {
-    eyebrow: "Your time, your journey",
-    title: "Hourly Chauffeur",
-    desc: "Travel on your own schedule with a dedicated chauffeur, flexible bookings, and premium comfort throughout the day.",
+    eyebrow: "From A to B, in comfort",
+    title: "One Way Transfer",
+    desc: "Travel point to point anywhere in the UK with a professional chauffeur and premium comfort.",
     cta: "Explore Service",
-    href: "/services/hourly-chauffeur",
+    href: "/services/one-way-transfer",
     image: "/stacking-cards/hourly-chauffeur.webp",
   },
   {
@@ -75,7 +75,7 @@ const CARDS = [
 
 export function StackingCardsSection() {
   return (
-    <section data-navbar-theme="light" className="w-full bg-white px-2 md:px-6 lg:px-10 pt-[96px] pb-[60px]">
+    <section data-navbar-theme="light" className="w-full bg-white px-2 md:px-6 lg:px-10 pt-[42px] pb-[42px]">
       <ScrollStack
         useWindowScroll
         itemDistance={120}

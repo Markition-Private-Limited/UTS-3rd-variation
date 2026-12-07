@@ -2,24 +2,24 @@ import { Reveal } from "@/components/ui/reveal";
 
 const APPROACH = [
   {
-    title: "Agreed Duration",
-    body: "Discuss the period you need and your proposed start and finish so the basis of the hire is clear.",
+    title: "Priced by Distance",
+    body: "Your fare is based on the road distance between your two addresses and the vehicle you choose.",
   },
   {
-    title: "Multiple Destinations",
-    body: "Bring the addresses on your schedule into one conversation, including time expected at each stop.",
+    title: "Door to Door",
+    body: "Travel directly from your pickup address to your destination, anywhere in the UK.",
   },
   {
-    title: "Itinerary Discussion",
-    body: "Share the sequence of visits and any time-sensitive appointments before the arrangements are agreed.",
+    title: "Your Journey Details",
+    body: "Add any access notes or time-sensitive details with your booking.",
   },
   {
     title: "Vehicle Selection",
-    body: "Consider your passengers, belongings and preferred travel category when discussing the hire.",
+    body: "Consider your passengers, belongings and preferred travel category when choosing your vehicle.",
   },
 ];
 
-export function HourlyChauffeurApproachSection() {
+export function OneWayTransferApproachSection() {
   return (
     <Reveal>
     <section className="bg-white px-6 py-14 sm:px-10 lg:px-16 lg:py-20">
@@ -28,7 +28,7 @@ export function HourlyChauffeurApproachSection() {
           THE UTS APPROACH
         </span>
         <h2 className="max-w-3xl text-[42px] font-extralight leading-[115%] tracking-[-0.03em] text-neutral-900 lg:text-[48px]">
-          A Clear Plan <span className="font-semibold">for Your Time.</span>
+          A Clear Plan <span className="font-semibold">for Your Journey.</span>
         </h2>
 
         <div className="mt-12 grid grid-cols-1 gap-x-16 gap-y-10 lg:mt-16 lg:grid-cols-2">
