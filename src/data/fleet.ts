@@ -226,7 +226,7 @@ export function calculatePrice(
         rateLabel: 'Distance to be confirmed',
         ratePerUnit: null,
         unitCount: 0,
-        unitLabel: 'km',
+        unitLabel: 'mi',
         bookingFee: 0,
         total: null,
         isConfirmedPrice: false,
@@ -239,8 +239,8 @@ export function calculatePrice(
         baseFare: null,
         rateLabel: 'Rate subject to confirmation',
         ratePerUnit: null,
-        unitCount: distance,
-        unitLabel: 'km',
+        unitCount: +(distance * 0.621371).toFixed(1),
+        unitLabel: 'mi',
         bookingFee: 0,
         total: null,
         isConfirmedPrice: false,
@@ -251,17 +251,19 @@ export function calculatePrice(
       };
     }
     const baseFare = Number((distance * vehicle.airportRateKm).toFixed(2));
+    const distanceMi = +(distance * 0.621371).toFixed(1);
+    const ratePerMi = +(vehicle.airportRateKm * 1.609344).toFixed(2);
     return {
       baseFare,
-      rateLabel: `£${vehicle.airportRateKm.toFixed(2)} per km`,
+      rateLabel: `£${ratePerMi.toFixed(2)} per mile`,
       ratePerUnit: vehicle.airportRateKm,
-      unitCount: distance,
-      unitLabel: 'km',
+      unitCount: distanceMi,
+      unitLabel: 'mi',
       bookingFee: 0,
       total: baseFare,
       isConfirmedPrice: true,
       notes: [
-        `Calculated as ${distance} km × £${vehicle.airportRateKm.toFixed(2)}/km based on the official UTS per-kilometre tariff.`,
+        `Calculated as ${distanceMi} mi × £${ratePerMi.toFixed(2)}/mi based on the official UTS per-mile tariff.`,
         'Additional charges (tolls, congestion charge, airport drop-off fees) are not configured and subject to UTS confirmation.',
       ],
     };

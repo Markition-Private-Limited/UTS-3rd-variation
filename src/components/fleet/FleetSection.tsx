@@ -28,8 +28,9 @@ type FleetVehicle = {
 function formatRate(rate: Rate | undefined): { label: string; value: string } | null {
   if (!rate || rate.amount === null) return null;
   const unitLabel =
-    rate.unit === "per_km" ? "per KM" : rate.unit === "per_hour_min_4hr" ? "per hr (4hr min)" : "per hr";
-  return { label: rate.service, value: `£${rate.amount.toFixed(2)} ${unitLabel}` };
+    rate.unit === "per_km" ? "per mile" : rate.unit === "per_hour_min_4hr" ? "per hr (4hr min)" : "per hr";
+  const displayAmount = rate.unit === "per_km" ? rate.amount * 1.609344 : rate.amount;
+  return { label: rate.service, value: `£${displayAmount.toFixed(2)} ${unitLabel}` };
 }
 
 // One Way Transfer is charged at the Airport per-km rate; the hourly row is not listed.

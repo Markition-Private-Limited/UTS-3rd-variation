@@ -123,7 +123,7 @@ Pricing calculated from UTS rate card.`;
               <div className="text-right">
                 <span className="font-semibold text-zinc-500 uppercase text-[10px] block">Service Term</span>
                 <span className="font-medium text-zinc-900">
-                  {(state.serviceType === 'airport-transfer' || state.serviceType === 'one-way-transfer') ? `${state.sampleDistanceKm != null ? state.sampleDistanceKm + ' km' : '—'} One-Way` : `${state.durationHours} Hours Dedicated`}
+                  {(state.serviceType === 'airport-transfer' || state.serviceType === 'one-way-transfer') ? `${state.sampleDistanceKm != null ? (state.sampleDistanceKm * 0.621371).toFixed(1) + ' mi' : '—'} One-Way` : `${state.durationHours} Hours Dedicated`}
                 </span>
               </div>
             </div>

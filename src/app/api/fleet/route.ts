@@ -2,39 +2,11 @@ import { NextResponse, connection } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { FleetCategoryModel } from '@/models/FleetCategory'
 import { FleetVehicleModel } from '@/models/FleetVehicle'
-import { CATEGORIES, VEHICLES } from '@/data/fleet-seed'
-
-type FleetPayload = {
-  categories: string[]
-  vehicles: Record<string, unknown>[]
-}
-
 function ratesFor(rates: { service: string; amount: number | null }[]) {
   return {
     airportRateKm: rates.find((r) => r.service === 'Airport Transfer')?.amount ?? null,
     dayRateHour: rates.find((r) => r.service === 'Day Booking')?.amount ?? null,
     hourlyRateHour: rates.find((r) => r.service === 'Hourly Chauffeur')?.amount ?? null,
-  }
-}
-
-function fallbackPayload(): FleetPayload {
-  return {
-    categories: CATEGORIES,
-    vehicles: VEHICLES.map((v) => ({
-      id: v.slug,
-      tier: v.tier,
-      categories: v.categories,
-      name: v.name,
-      description: v.description,
-      image: v.image,
-      image2: v.image2,
-      cardImage: v.cardImage,
-      seats: v.seats,
-      luggage: v.luggage,
-      rates: v.rates,
-      showInAll: 'showInAll' in v ? v.showInAll : true,
-      ...ratesFor(v.rates),
-    })),
   }
 }
 
@@ -71,10 +43,10 @@ export async function GET() {
       })),
     })
   } catch (err) {
-    console.error('[api/fleet] DB unavailable, serving seed fallback:', err)
+    console.error('[api/fleet] DB unavailable:', err)
     return NextResponse.json(
-      { _source: 'seed-fallback', ...fallbackPayload() },
-      { headers: { 'Cache-Control': 'no-store', 'X-Data-Source': 'seed-fallback' } },
+      { error: 'Fleet data unavailable' },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
     )
   }
 }

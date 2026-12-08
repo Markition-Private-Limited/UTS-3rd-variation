@@ -12,7 +12,7 @@ const FAQS = [
   {
     question: "How is the price worked out?",
     answer:
-      "It is based on the road distance between your pickup and destination, at the per-kilometre rate for your chosen vehicle.",
+      "It is based on the road distance between your pickup and destination, at the per-mile rate for your chosen vehicle.",
   },
   {
     question: "Do I need a return journey?",

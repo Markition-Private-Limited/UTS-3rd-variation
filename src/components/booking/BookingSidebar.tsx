@@ -276,7 +276,7 @@ export const BookingSidebar: React.FC<BookingSidebarProps> = ({
                     </div>
                     <div className="relative z-20 self-center bg-zinc-950 text-white px-3 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 shadow-md">
                       {isAirport ? <Plane className="w-3 h-3 text-zinc-300" /> : <MapPin className="w-3 h-3 text-zinc-300" />}
-                      <span>{estimating ? 'Calculating…' : estimate ? `${estimate.distanceKm ?? '?'} km` : isAirport ? 'Airport Transfer' : 'One Way Transfer'}</span>
+                      <span>{estimating ? 'Calculating…' : estimate ? `${estimate.distanceKm != null ? (estimate.distanceKm * 0.621371).toFixed(1) : '?'} mi` : isAirport ? 'Airport Transfer' : 'One Way Transfer'}</span>
                     </div>
                     <div className="relative z-20 flex items-center justify-between text-[9px] text-white/70 font-medium drop-shadow">
                       <span>Route overview</span>
