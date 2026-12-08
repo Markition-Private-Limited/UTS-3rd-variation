@@ -31,6 +31,14 @@ function CardButton({ label, href }: { label: string; href: string }) {
 
 const CARDS = [
   {
+    eyebrow: "From A to B, in comfort",
+    title: "One Way Transfer",
+    desc: "Travel point to point anywhere in the UK with a professional chauffeur and premium comfort.",
+    cta: "Explore Service",
+    href: "/services/one-way-transfer",
+    image: "/stacking-cards/hourly-chauffeur.webp",
+  },
+  {
     eyebrow: "Arrive with a sense of calm",
     title: "Airport Transfers",
     desc: "Enjoy a smoother airport journey with professional chauffeur service, comfortable vehicles, and coordinated pickup arrangements.",
@@ -46,14 +54,6 @@ const CARDS = [
     cta: "Explore Service",
     href: "/services/sightseeing-chauffeur",
     image: "/stacking-cards/city-trip.webp",
-  },
-  {
-    eyebrow: "From A to B, in comfort",
-    title: "One Way Transfer",
-    desc: "Travel point to point anywhere in the UK with a professional chauffeur and premium comfort.",
-    cta: "Explore Service",
-    href: "/services/one-way-transfer",
-    image: "/stacking-cards/hourly-chauffeur.webp",
   },
   {
     eyebrow: "Your day, travelled in style",
