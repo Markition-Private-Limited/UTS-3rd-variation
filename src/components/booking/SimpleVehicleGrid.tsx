@@ -70,7 +70,7 @@ export const SimpleVehicleGrid: React.FC<SimpleVehicleGridProps> = ({
 
                 <div className="flex items-center justify-between mt-2">
                   {priceCalc.total !== null ? (
-                    <span className="text-xl font-bold tracking-tight text-zinc-950">£{priceCalc.total.toFixed(0)}</span>
+                    <span className="text-xl font-bold tracking-tight text-zinc-950">£{priceCalc.total.toFixed(2)}</span>
                   ) : (
                     <span className="text-xs font-semibold text-zinc-700">Price to be confirmed</span>
                   )}
