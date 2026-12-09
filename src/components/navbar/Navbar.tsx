@@ -146,7 +146,7 @@ export function Navbar() {
 
         {/* CTA Button */}
         <button
-          onClick={() => openBookingPanel("Airport Transfer", true)}
+          onClick={() => openBookingPanel("One Way Transfer", true)}
           className="group hidden lg:inline-flex relative overflow-hidden whitespace-nowrap items-center justify-between gap-4 text-[11px] font-medium tracking-[0.18em] uppercase px-6 py-3 rounded-full cursor-pointer"
           onMouseEnter={() => setCtaHovered(true)}
           onMouseLeave={() => setCtaHovered(false)}
@@ -255,7 +255,7 @@ export function Navbar() {
               <button
                 onClick={() => {
                   setMenuOpen(false);
-                  openBookingPanel("Airport Transfer", true);
+                  openBookingPanel("One Way Transfer", true);
                 }}
                 style={{
                   width: "100%", padding: "16px 0",

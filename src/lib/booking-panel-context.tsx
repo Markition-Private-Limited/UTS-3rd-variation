@@ -61,7 +61,7 @@ const BookingPanelContext = createContext<BookingPanelCtx>({
   openBookingPanel: () => {},
   _panelOpen: false,
   _closePanel: () => {},
-  _tab: "Airport Transfer",
+  _tab: "One Way Transfer",
   _setTab: () => {},
   _showTabs: false,
   _direction: "departure",
@@ -95,7 +95,7 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
 
   const [panelOpen, setPanelOpen] = useState(false);
   const [showTabs, setShowTabs] = useState(false);
-  const [tab, setTab] = useState<Tab>("Airport Transfer");
+  const [tab, setTab] = useState<Tab>("One Way Transfer");
   const [direction, setDirection] = useState<Direction>("departure");
   const [form, setForm] = useState<HeroForm>(EMPTY_FORM);
   const [touched, setTouched] = useState(false);
@@ -107,7 +107,7 @@ export function BookingPanelProvider({ children }: { children: React.ReactNode }
   const [pickupCity, setPickupCity] = useState("");
   const [dropoffCity, setDropoffCity] = useState("");
 
-  const openBookingPanel = (nextTab: Tab = "Airport Transfer", showAllTabs = false) => {
+  const openBookingPanel = (nextTab: Tab = "One Way Transfer", showAllTabs = false) => {
     setTab(nextTab);
     setShowTabs(showAllTabs);
     setDirection("departure");

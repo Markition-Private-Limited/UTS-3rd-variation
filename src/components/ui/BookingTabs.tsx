@@ -2,7 +2,8 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
-export const TABS = ["Airport Transfer", "Sightseeing Chauffeur", "One Way Transfer", "Day Service", "City to City"] as const;
+// Order mirrors the homepage hero service tiles and stacking cards.
+export const TABS = ["One Way Transfer", "Airport Transfer", "Sightseeing Chauffeur", "Day Service", "City to City"] as const;
 export type Tab = (typeof TABS)[number];
 
 export default function BookingTabs({
@@ -12,7 +13,7 @@ export default function BookingTabs({
   value?: Tab;
   onChange?: (tab: Tab) => void;
 } = {}) {
-  const [innerTab, setInnerTab] = useState<Tab>("Airport Transfer");
+  const [innerTab, setInnerTab] = useState<Tab>("One Way Transfer");
   const activeTab = value ?? innerTab;
   const setActiveTab = (tab: Tab) => {
     setInnerTab(tab);

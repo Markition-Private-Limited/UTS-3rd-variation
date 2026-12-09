@@ -75,7 +75,7 @@ export function CTASection() {
           </p>
 
           <button
-            onClick={() => openBookingPanel("Airport Transfer", true)}
+            onClick={() => openBookingPanel("One Way Transfer", true)}
             className="group relative overflow-hidden whitespace-nowrap inline-flex items-center justify-between gap-4 w-fit px-6 py-3 text-[13px] sm:px-8 sm:py-5 sm:text-[16px] font-light tracking-[0.15em] text-white uppercase rounded-full bg-[#111111] cursor-pointer"
             onMouseEnter={() => setBtnHovered(true)}
             onMouseLeave={() => setBtnHovered(false)}

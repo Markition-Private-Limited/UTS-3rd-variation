@@ -49,7 +49,7 @@ export function ServicesCTASection() {
               Tell us about your travel requirements and let United Travel Services help you explore the available chauffeur options.
             </p>
             <button
-              onClick={() => openBookingPanel("Airport Transfer", true)}
+              onClick={() => openBookingPanel("One Way Transfer", true)}
               className="group relative inline-flex w-fit items-center justify-between gap-4 overflow-hidden whitespace-nowrap rounded-full border border-white bg-white text-black cursor-pointer"
               style={{ padding: "16px 28px", fontSize: "0.68rem", letterSpacing: "0.2em", fontWeight: 600, textTransform: "uppercase" }}
             >

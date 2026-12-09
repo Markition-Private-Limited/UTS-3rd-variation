@@ -57,7 +57,7 @@ export const VEHICLES = [
 
     image2: "/images/fleet-cards/first-class-2.webp",
 
-    cardImage: "/images/fleet-cards/first-class-1-card.webp",
+    cardImage: "/images/fleet-cards/first-class-bmw-i7-1-card.webp",
     seats: 4,
     luggage: 3,
     rates: ratesFor("First"),
@@ -72,7 +72,7 @@ export const VEHICLES = [
 
     image2: "/images/fleet-cards/business-class-2.webp",
 
-    cardImage: "/images/fleet-cards/business-class-1-card.webp",
+    cardImage: "/images/fleet-cards/business-class-bmw-5-series-1-card.webp",
     seats: 4,
     luggage: 3,
     rates: ratesFor("Business"),
